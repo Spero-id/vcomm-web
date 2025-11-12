@@ -48,6 +48,9 @@ export function useAuth(): AuthState & {
         body: JSON.stringify({ callsign, password }),
       });
 
+      console.log('[Auth] Response received, status:', response.status);
+      console.log('[Auth] Response headers:', response.headers);
+      
       if (!response.ok) {
         const errorData = await response.json();
         throw new Error(errorData.message || "Login gagal");
@@ -55,9 +58,17 @@ export function useAuth(): AuthState & {
 
       // Get session token from response header
       const sessionToken = response.headers.get('X-Session-Token');
+      console.log('[Auth] Session token from header:', sessionToken);
+      
       if (sessionToken) {
         localStorage.setItem('vcomm_session_token', sessionToken);
         console.log('[Auth] Session token saved:', sessionToken);
+      } else {
+        console.warn('[Auth] No session token in response headers');
+        // Log all headers for debugging
+        response.headers.forEach((value, key) => {
+          console.log(`[Auth] Header: ${key} = ${value}`);
+        });
       }
 
       const userData = await response.json();
