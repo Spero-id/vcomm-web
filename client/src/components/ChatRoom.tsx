@@ -7,6 +7,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useCall } from '@/hooks/useCall';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { queryClient, apiRequest } from '@/lib/queryClient';
+import { apiFetch } from '@/lib/api-client';
 
 import { type Conversation, type Message } from '@shared/schema';
 import AttachmentUploader from './AttachmentUploader';
@@ -132,7 +133,7 @@ export default function ChatRoom({ chatId, isGroup, onBack }: ChatRoomProps) {
   // Function to mark messages as read
   const markMessagesAsRead = async () => {
     try {
-      const response = await fetch(`/api/conversations/${chatId}/mark-read`, {
+      const response = await apiFetch(`/api/conversations/${chatId}/mark-read`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -355,10 +356,9 @@ export default function ChatRoom({ chatId, isGroup, onBack }: ChatRoomProps) {
         formData.append('file', audioFile);
         
         // Upload file
-        const response = await fetch('/api/attachments/upload', {
+        const response = await apiFetch('/api/attachments/upload', {
           method: 'POST',
           body: formData,
-          credentials: 'include'
         });
         
         if (!response.ok) {
@@ -382,14 +382,13 @@ export default function ChatRoom({ chatId, isGroup, onBack }: ChatRoomProps) {
         
         console.log("Sending voice message with payload:", payload);
         
-        // Gunakan fetch langsung untuk mengirim pesan
-        const messageResponse = await fetch('/api/messages', {
+        // Gunakan apiFetch untuk mengirim pesan
+        const messageResponse = await apiFetch('/api/messages', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json'
           },
           body: JSON.stringify(payload),
-          credentials: 'include'
         });
         
         if (!messageResponse.ok) {
@@ -446,10 +445,9 @@ export default function ChatRoom({ chatId, isGroup, onBack }: ChatRoomProps) {
     formData.append('file', audioFile);
     
     try {
-      const response = await fetch('/api/attachments/upload', {
+      const response = await apiFetch('/api/attachments/upload', {
         method: 'POST',
         body: formData,
-        credentials: 'include'
       });
       
       if (!response.ok) {
@@ -517,13 +515,12 @@ export default function ChatRoom({ chatId, isGroup, onBack }: ChatRoomProps) {
         };
       }
       
-      return fetch('/api/messages', {
+      return apiFetch('/api/messages', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify(payload),
-        credentials: 'include'
       }).then(res => {
         if (!res.ok) throw new Error('Failed to send message');
         return res.json();
@@ -649,7 +646,7 @@ export default function ChatRoom({ chatId, isGroup, onBack }: ChatRoomProps) {
   // Forward message mutation
   const forwardMessageMutation = useMutation({
     mutationFn: async ({ messageId, targetConversationId }: { messageId: number, targetConversationId: number }) => {
-      const response = await fetch(`/api/messages/${messageId}/forward`, {
+      const response = await apiFetch(`/api/messages/${messageId}/forward`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

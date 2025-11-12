@@ -1,6 +1,7 @@
 import { createContext, useContext, useState, useEffect, ReactNode, useRef } from 'react';
 import { useLocation } from 'wouter';
 import { useAuth } from '@/hooks/useAuth';
+import { apiFetch } from '@/lib/api-client';
 
 // 🚀 CENTRALIZED PROTECTED INTERVAL SYSTEM
 // Initialize global protected intervals set
@@ -1866,7 +1867,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
           
           // Use HTTP API as fallback
           try {
-            const response = await fetch('/api/webrtc/offer', {
+            const response = await apiFetch('/api/webrtc/offer', {
               method: 'POST',
               headers: {
                 'Content-Type': 'application/json'
@@ -2920,7 +2921,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
         
         // Use HTTP API as fallback for answer
         try {
-          const response = await fetch('/api/webrtc/answer', {
+          const response = await apiFetch('/api/webrtc/answer', {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json'

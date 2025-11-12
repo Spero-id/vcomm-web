@@ -11,6 +11,7 @@ import {
   Search, Check
 } from 'lucide-react';
 import { apiRequest } from '@/lib/queryClient';
+import { apiFetch } from '@/lib/api-client';
 import { useToast } from '@/hooks/use-toast';
 import { useCall } from '@/hooks/useCall';
 
@@ -127,7 +128,7 @@ export default function GroupManagementMobile({ groupId, groupName, onClose, cur
   // Add members mutation
   const addMembersMutation = useMutation({
     mutationFn: async (userIds: number[]) => {
-      return await fetch(`/api/groups/${groupId}/members`, {
+      return await apiFetch(`/api/groups/${groupId}/members`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ userIds })

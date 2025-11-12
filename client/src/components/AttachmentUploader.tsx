@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Paperclip, X, File, Image, FileText, Music, Video } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 import { compressImage, shouldCompressImage, shouldCompressVideo, getCompressionMessage } from '@/utils/imageCompression';
+import { apiFetch } from '@/lib/api-client';
 
 interface AttachmentUploaderProps {
   onFileUploaded: (fileData: {
@@ -64,10 +65,9 @@ export default function AttachmentUploader({ onFileUploaded }: AttachmentUploade
       const formData = new FormData();
       formData.append('file', selectedFile);
       
-      const response = await fetch('/api/attachments/upload', {
+      const response = await apiFetch('/api/attachments/upload', {
         method: 'POST',
         body: formData,
-        credentials: 'include'
       });
       
       if (!response.ok) {

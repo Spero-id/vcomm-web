@@ -22,6 +22,7 @@ import { Separator } from "@/components/ui/separator";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { apiRequest, queryClient } from '@/lib/queryClient';
+import { apiFetch } from '@/lib/api-client';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { compressImage, shouldCompressImage, shouldCompressVideo, getCompressionMessage } from '@/utils/imageCompression';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -246,9 +247,8 @@ export default function Chat() {
         formData.append('image', selectedImage);
       }
 
-      const response = await fetch('/api/lapsit/reports', {
+      const response = await apiFetch('/api/lapsit/reports', {
         method: 'POST',
-        credentials: 'include',
         body: formData,
       });
 
@@ -515,18 +515,51 @@ export default function Chat() {
   useEffect(() => {
     async function checkAuth() {
       try {
-        const response = await fetch('/api/auth/user', {
+        const response = await apiFetch('/api/auth/user', {
           credentials: 'include'
         });
         
-        if (response.ok) {
-          const userData = await response.json();
-          console.log("User data from session:", userData);
-          setUser(userData);
+        // Handle 304 Not Modified - means user is authenticated with cached data
+        if (response.status === 304) {
+          console.log('User session valid (304 Not Modified)');
+          // For 304, we need to use cached data or fetch again without cache
+          const freshResponse = await apiFetch('/api/auth/user', {
+            credentials: 'include',
+            headers: {
+              'Cache-Control': 'no-cache'
+            }
+          });
           
-          // Load chats data
-          fetchUserChats(userData.id);
-          fetchAllUsers();
+          if (freshResponse.ok) {
+            const userData = await freshResponse.json();
+            console.log("User data from session:", userData);
+            setUser(userData);
+            
+            // Load chats data
+            fetchUserChats(userData.id);
+            fetchAllUsers();
+          } else {
+            console.error('Failed to get fresh user session, redirecting to login');
+            window.location.href = '/login';
+          }
+          return;
+        }
+        
+        if (response.ok) {
+          // Check if response is JSON
+          const contentType = response.headers.get('content-type');
+          if (contentType && contentType.includes('application/json')) {
+            const userData = await response.json();
+            console.log("User data from session:", userData);
+            setUser(userData);
+            
+            // Load chats data
+            fetchUserChats(userData.id);
+            fetchAllUsers();
+          } else {
+            console.error('Response is not JSON, redirecting to login');
+            window.location.href = '/login';
+          }
         } else {
           console.error('Failed to get user session, redirecting to login');
           window.location.href = '/login';
@@ -882,13 +915,12 @@ export default function Chat() {
       
       // Create a new direct chat or restore hidden chat
       console.log(`Creating/restoring direct chat with user ${otherUserId}`);
-      const response = await fetch('/api/direct-chats', {
+      const response = await apiFetch('/api/direct-chats', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           'Accept': 'application/json'
         },
-        credentials: 'include',
         body: JSON.stringify({ 
           otherUserId: Number(otherUserId) // Pastikan ini adalah number
         })
@@ -933,13 +965,12 @@ export default function Chat() {
       setIsCreatingChat(true);
       
       // Create the room
-      const response = await fetch('/api/conversations', {
+      const response = await apiFetch('/api/conversations', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           'Accept': 'application/json'
         },
-        credentials: 'include',
         body: JSON.stringify({
           name: newGroupName,
           isGroup: true,
@@ -1101,13 +1132,12 @@ export default function Chat() {
       setNewMessage('');
       
       // Kirim pesan ke server
-      const response = await fetch('/api/messages', {
+      const response = await apiFetch('/api/messages', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           'Accept': 'application/json'
         },
-        credentials: 'include',
         body: JSON.stringify({
           conversationId: activeChat.id,
           content: tempMessage.content
@@ -1146,10 +1176,11 @@ export default function Chat() {
   // Handle logout
   const handleLogout = async () => {
     try {
-      await fetch('/api/auth/logout', { 
+      await apiFetch('/api/auth/logout', { 
         method: 'POST',
-        credentials: 'include' 
       });
+      // Clear session token
+      localStorage.removeItem('vcomm_session_token');
       window.location.href = '/login';
     } catch (error) {
       console.error('Error logging out:', error);
@@ -1180,12 +1211,11 @@ export default function Chat() {
 
     setIsUpdatingSettings(true);
     try {
-      const response = await fetch('/api/auth/change-password', {
+      const response = await apiFetch('/api/auth/change-password', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
-        credentials: 'include',
         body: JSON.stringify({
           currentPassword: passwordForm.currentPassword,
           newPassword: passwordForm.newPassword
