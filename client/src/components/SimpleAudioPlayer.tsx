@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
 import { Play, Pause, Volume2 } from 'lucide-react';
-import { getApiBaseUrl } from '@/lib/api-client';
+import { getApiBaseUrl, apiFetch } from '@/lib/api-client';
 
 interface SimpleAudioPlayerProps {
   audioUrl: string;
@@ -14,6 +14,7 @@ export default function SimpleAudioPlayer({ audioUrl, messageId, timestamp }: Si
   const [currentTime, setCurrentTime] = useState(0);
   const [progress, setProgress] = useState(0);
   const audioRef = useRef<HTMLAudioElement>(null);
+  const [blobUrl, setBlobUrl] = useState<string>('');
 
   // Pastikan URL audio lengkap dan benar - FIXED untuk Capacitor
   const getFullUrl = (url: string) => {
@@ -39,6 +40,43 @@ export default function SimpleAudioPlayer({ audioUrl, messageId, timestamp }: Si
     console.log(`[SimpleAudioPlayer] Converting ${url} to ${fullUrl}`);
     return fullUrl;
   };
+
+  // Fetch audio file with authentication and convert to blob URL
+  useEffect(() => {
+    const fetchAudioBlob = async () => {
+      try {
+        const fullUrl = getFullUrl(audioUrl);
+        console.log('[SimpleAudioPlayer] Fetching audio with auth:', fullUrl);
+        
+        const response = await apiFetch(fullUrl, {
+          method: 'GET',
+        });
+        
+        if (!response.ok) {
+          console.error('[SimpleAudioPlayer] Failed to fetch audio:', response.status);
+          return;
+        }
+        
+        const blob = await response.blob();
+        const url = URL.createObjectURL(blob);
+        setBlobUrl(url);
+        console.log('[SimpleAudioPlayer] Audio blob URL created:', url);
+      } catch (error) {
+        console.error('[SimpleAudioPlayer] Error fetching audio:', error);
+      }
+    };
+    
+    if (audioUrl) {
+      fetchAudioBlob();
+    }
+    
+    // Cleanup blob URL on unmount
+    return () => {
+      if (blobUrl) {
+        URL.revokeObjectURL(blobUrl);
+      }
+    };
+  }, [audioUrl]);
 
   // Format time dari seconds ke mm:ss
   const formatTime = (time: number) => {
@@ -166,8 +204,8 @@ export default function SimpleAudioPlayer({ audioUrl, messageId, timestamp }: Si
     setProgress(percentage * 100);
   };
 
-  // Check if audio URL exists
-  const hasAudio = !!audioUrl;
+  // Audio is ready when blob URL is created
+  const hasAudio = !!blobUrl;
 
   return (
     <div className="pt-1 w-full max-w-[90%]">
@@ -189,7 +227,7 @@ export default function SimpleAudioPlayer({ audioUrl, messageId, timestamp }: Si
           ref={audioRef}
           preload="metadata"
           style={{ display: 'none' }}
-          src={getFullUrl(audioUrl)}
+          src={blobUrl}
         >
           Your browser does not support the audio element.
         </audio>

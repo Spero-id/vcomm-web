@@ -519,9 +519,15 @@ export default function Chat() {
   useEffect(() => {
     async function checkAuth() {
       try {
+        console.log('[Chat] checkAuth started');
+        console.log('[Chat] Session token from localStorage:', localStorage.getItem('vcomm_session_token')?.substring(0, 20));
+        
         const response = await apiFetch('/api/auth/user', {
           credentials: 'include'
         });
+        
+        console.log('[Chat] Auth response status:', response.status);
+        console.log('[Chat] Auth response ok:', response.ok);
         
         // Handle 304 Not Modified - means user is authenticated with cached data
         if (response.status === 304) {
@@ -552,6 +558,7 @@ export default function Chat() {
         if (response.ok) {
           // Check if response is JSON
           const contentType = response.headers.get('content-type');
+          console.log('[Chat] Response content-type:', contentType);
           if (contentType && contentType.includes('application/json')) {
             const userData = await response.json();
             console.log("User data from session:", userData);
@@ -562,14 +569,19 @@ export default function Chat() {
             fetchAllUsers();
           } else {
             console.error('Response is not JSON, redirecting to login');
+            console.error('[Chat] Response body:', await response.text());
             window.location.href = '/login';
           }
         } else {
           console.error('Failed to get user session, redirecting to login');
+          console.error('[Chat] Response status:', response.status);
+          const errorText = await response.text();
+          console.error('[Chat] Error response:', errorText);
           window.location.href = '/login';
         }
       } catch (error) {
         console.error('Error checking authentication:', error);
+        console.error('[Chat] Error details:', error);
         window.location.href = '/login';
       }
     }

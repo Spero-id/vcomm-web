@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { File, FileText, Image, Music, Video, Download, Play, Pause, Volume2, VolumeX, X, Maximize, Minimize } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import AudioPlayerInline from '@/components/AudioPlayerInline';
-import { getApiBaseUrl } from '@/lib/api-client';
+import { getApiBaseUrl, apiFetch } from '@/lib/api-client';
 
 interface MessageAttachmentProps {
   attachmentType: string;
@@ -21,6 +21,8 @@ export default function MessageAttachment({
 }: MessageAttachmentProps) {
   const [isFullscreen, setIsFullscreen] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
+  const [imageBlobUrl, setImageBlobUrl] = useState<string>('');
+  const [videoBlobUrl, setVideoBlobUrl] = useState<string>('');
   
   // Helper function to convert relative URL to absolute URL for mobile
   const getAbsoluteUrl = (url: string): string => {
@@ -31,6 +33,51 @@ export default function MessageAttachment({
     const baseUrl = getApiBaseUrl();
     return `${baseUrl}${url.startsWith('/') ? url : '/' + url}`;
   };
+
+  // Fetch media with authentication and convert to blob URL
+  useEffect(() => {
+    const fetchMediaBlob = async () => {
+      if (!attachmentUrl) return;
+      
+      // Only fetch for image and video types (audio uses different component)
+      if (attachmentType !== 'image' && attachmentType !== 'video') return;
+      
+      try {
+        const absoluteUrl = getAbsoluteUrl(attachmentUrl);
+        console.log(`[MessageAttachment] Fetching ${attachmentType} with auth:`, absoluteUrl);
+        
+        const response = await apiFetch(absoluteUrl, {
+          method: 'GET',
+        });
+        
+        if (!response.ok) {
+          console.error(`[MessageAttachment] Failed to fetch ${attachmentType}:`, response.status);
+          return;
+        }
+        
+        const blob = await response.blob();
+        const url = URL.createObjectURL(blob);
+        
+        if (attachmentType === 'image') {
+          setImageBlobUrl(url);
+          console.log('[MessageAttachment] Image blob URL created:', url);
+        } else if (attachmentType === 'video') {
+          setVideoBlobUrl(url);
+          console.log('[MessageAttachment] Video blob URL created:', url);
+        }
+      } catch (error) {
+        console.error(`[MessageAttachment] Error fetching ${attachmentType}:`, error);
+      }
+    };
+    
+    fetchMediaBlob();
+    
+    // Cleanup blob URLs on unmount
+    return () => {
+      if (imageBlobUrl) URL.revokeObjectURL(imageBlobUrl);
+      if (videoBlobUrl) URL.revokeObjectURL(videoBlobUrl);
+    };
+  }, [attachmentUrl, attachmentType]);
   
   const formatFileSize = (bytes?: number): string => {
     if (!bytes) return '';
@@ -123,7 +170,7 @@ export default function MessageAttachment({
             }}
           >
             <img 
-              src={absoluteUrl} 
+              src={imageBlobUrl || absoluteUrl} 
               alt={attachmentName} 
               className="rounded-md object-contain cursor-pointer hover:opacity-80 transition-opacity"
               style={{
@@ -133,7 +180,7 @@ export default function MessageAttachment({
                 display: 'block',
                 boxSizing: 'border-box'
               }}
-              onClick={() => onImageClick?.(attachmentUrl)} 
+              onClick={() => onImageClick?.(imageBlobUrl || attachmentUrl)} 
               onError={(e) => {
                 (e.target as HTMLImageElement).src = '/broken-image.svg';
                 (e.target as HTMLImageElement).classList.add('max-h-32');
