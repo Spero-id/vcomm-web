@@ -58,6 +58,34 @@ export const isAuthenticated = (req: Request, res: Response, next: NextFunction)
   console.log("  Session:", req.session);
   console.log("  Session user:", req.session?.user);
   console.log("  Cookies:", req.headers.cookie);
+  console.log("  X-Session-Token header:", req.headers['x-session-token']);
+  
+  // Check for session token in header (for mobile app)
+  const sessionTokenFromHeader = req.headers['x-session-token'] as string;
+  if (sessionTokenFromHeader && !req.session?.user) {
+    console.log("  Attempting to load session from header token:", sessionTokenFromHeader);
+    
+    // Manually load session using the token from header
+    const sessionStore = (req.sessionStore as any);
+    sessionStore.get(sessionTokenFromHeader, (err: any, sessionData: any) => {
+      if (err) {
+        console.error("  Error loading session from token:", err);
+        return res.status(401).json({ message: "Unauthorized" });
+      }
+      
+      if (!sessionData || !sessionData.user) {
+        console.log("  No user found in session data for token");
+        return res.status(401).json({ message: "Unauthorized" });
+      }
+      
+      console.log("  Session loaded from token, user:", sessionData.user);
+      // Attach session data to request
+      req.session.user = sessionData.user;
+      req.sessionID = sessionTokenFromHeader;
+      next();
+    });
+    return;
+  }
   
   // Force reload session from store
   if (req.session && !req.session.user) {

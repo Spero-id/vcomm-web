@@ -38,6 +38,11 @@ export const apiFetch = async (endpoint: string, options?: RequestInit): Promise
   // Get session token from localStorage for mobile app
   const sessionToken = localStorage.getItem('vcomm_session_token');
   
+  console.log(`[API] Session token exists: ${!!sessionToken}`);
+  if (sessionToken) {
+    console.log(`[API] Session token value: ${sessionToken.substring(0, 20)}...`);
+  }
+  
   const headers: Record<string, string> = {
     ...(options?.headers as Record<string, string> || {}),
   };
@@ -45,6 +50,9 @@ export const apiFetch = async (endpoint: string, options?: RequestInit): Promise
   // Send session token via header for mobile app
   if (sessionToken) {
     headers['X-Session-Token'] = sessionToken;
+    console.log(`[API] Added X-Session-Token header`);
+  } else {
+    console.log(`[API] ⚠️ No session token found in localStorage!`);
   }
   
   return fetch(url, {
