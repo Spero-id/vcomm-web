@@ -14,6 +14,21 @@ public class BackgroundServicePlugin extends Plugin {
     public void start(PluginCall call) {
         Intent serviceIntent = new Intent(getContext(), WebSocketService.class);
         
+        // Pass WebSocket parameters to the service
+        String wsUrl = call.getString("wsUrl");
+        Integer userId = call.getInt("userId");
+        String sessionToken = call.getString("sessionToken");
+        
+        if (wsUrl != null) {
+            serviceIntent.putExtra("wsUrl", wsUrl);
+        }
+        if (userId != null) {
+            serviceIntent.putExtra("userId", userId);
+        }
+        if (sessionToken != null) {
+            serviceIntent.putExtra("sessionToken", sessionToken);
+        }
+        
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             getContext().startForegroundService(serviceIntent);
         } else {

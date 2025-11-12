@@ -1150,7 +1150,11 @@ export function CallProvider({ children }: { children: ReactNode }) {
       
       window.addEventListener('send-websocket-message', handleSendWebSocketMessage as EventListener);
 
-      // Start native background service on Capacitor (so native service can also maintain a socket / notifications)
+      // NOTE: Native background service DISABLED temporarily
+      // The web client's WebSocket already handles incoming calls when app is in background
+      // Native service should only be used when app is KILLED (not background)
+      // TODO: Implement proper lifecycle detection to start native service only when app is killed
+      /*
       if (isCapacitor()) {
         try {
           const serverHost = localStorage.getItem('vcomm_server_host') || '192.168.1.100';
@@ -1163,6 +1167,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
           console.error('[CallContext] Error while starting BackgroundService:', err);
         }
       }
+      */
       
       // Authenticate user with WebSocket
       if (user?.id) {
@@ -1631,50 +1636,36 @@ export function CallProvider({ children }: { children: ReactNode }) {
 
     // 🔔 Show notification on mobile when app is in background/killed
     if (isCapacitor()) {
-      // STRATEGY: Auto-launch app to show incoming call screen
-      // First, bring app to foreground
-      const { App } = (window as any).Capacitor.Plugins;
-      if (App) {
-        App.minimizeApp = false; // Prevent minimize
-      }
+      console.log('[CallContext] 🔔 Scheduling incoming call notification');
       
-      // Then show high-priority notification that opens app
-      LocalNotifications.schedule({
-        notifications: [
-          {
-            id: 1,
-            title: `📞 Incoming ${message.callType} call`,
-            body: `${message.fromUserName} is calling you...`,
-            sound: 'default',
-            priority: 5, // MAX priority
-            importance: 5, // MAX importance
-            vibrate: true,
-            actionTypeId: 'INCOMING_CALL',
-            autoCancel: false, // Don't auto-dismiss
-            ongoing: true, // Keep notification visible
-            extra: {
-              callId: message.callId,
-              callType: message.callType,
-              fromUserId: message.fromUserId,
-              fromUserName: message.fromUserName,
-              autoLaunch: true // Flag to auto-launch app
-            }
-          }
-        ]
-      }).then(() => {
-        console.log('[CallContext] 🔔 High-priority notification scheduled');
+      // Request notification permissions first
+      LocalNotifications.requestPermissions().then(permResult => {
+        console.log('[CallContext] Notification permission result:', permResult);
         
-        // CRITICAL: Auto-launch app if in background
-        if (document.hidden) {
-          console.log('[CallContext] 🚀 App in background, attempting auto-launch...');
-          // Focus window to bring app to foreground
-          window.focus();
-          
-          // Navigate to chat page to show incoming call modal
-          window.location.href = '/chat';
-        }
+        // Then show notification that opens app
+        LocalNotifications.schedule({
+          notifications: [
+            {
+              id: 1,
+              title: `Incoming ${message.callType} call`,
+              body: `${message.fromUserName} is calling you...`,
+              sound: 'default',
+              actionTypeId: 'INCOMING_CALL',
+              extra: {
+                callId: message.callId,
+                callType: message.callType,
+                fromUserId: message.fromUserId,
+                fromUserName: message.fromUserName
+              }
+            }
+          ]
+        }).then(() => {
+          console.log('[CallContext] 🔔 Notification scheduled successfully');
+        }).catch(err => {
+          console.error('[CallContext] ❌ Notification schedule error:', err);
+        });
       }).catch(err => {
-        console.error('[CallContext] ❌ Notification error:', err);
+        console.error('[CallContext] ❌ Notification permission error:', err);
       });
     }
 
