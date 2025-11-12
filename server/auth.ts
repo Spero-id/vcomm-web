@@ -55,8 +55,26 @@ export function getSession() {
 export const isAuthenticated = (req: Request, res: Response, next: NextFunction) => {
   console.log("Checking authentication:");
   console.log("  Session ID:", req.sessionID);
+  console.log("  Session:", req.session);
   console.log("  Session user:", req.session?.user);
   console.log("  Cookies:", req.headers.cookie);
+  
+  // Force reload session from store
+  if (req.session && !req.session.user) {
+    console.log("  Session exists but no user, trying to reload...");
+    req.session.reload((err) => {
+      if (err) {
+        console.error("  Session reload error:", err);
+        return res.status(401).json({ message: "Unauthorized" });
+      }
+      console.log("  Session reloaded, user:", req.session.user);
+      if (!req.session || !req.session.user) {
+        return res.status(401).json({ message: "Unauthorized" });
+      }
+      next();
+    });
+    return;
+  }
   
   if (!req.session || !req.session.user) {
     return res.status(401).json({ message: "Unauthorized" });
