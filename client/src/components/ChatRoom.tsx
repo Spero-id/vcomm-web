@@ -613,7 +613,7 @@ export default function ChatRoom({ chatId, isGroup, onBack }: ChatRoomProps) {
     mutationFn: async ({ messageId, deleteForEveryone }: { messageId: number, deleteForEveryone: boolean }) => {
       console.log(`Deleting message ${messageId}, deleteForEveryone: ${deleteForEveryone}`);
       
-      const response = await fetch(`/api/messages/${messageId}`, {
+      const response = await apiFetch(`/api/messages/${messageId}`, {
         method: 'DELETE',
         headers: {
           'Content-Type': 'application/json',
