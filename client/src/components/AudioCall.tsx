@@ -50,6 +50,17 @@ export default function AudioCall() {
       remoteAudioRef.current.muted = false; // Don't mute - we want audio!
       remoteAudioRef.current.volume = 1.0;
       
+      // 🔊 ANDROID FIX: Set audio output to speaker/earpiece
+      // @ts-ignore - setSinkId may not be in types
+      if (remoteAudioRef.current.setSinkId) {
+        // @ts-ignore
+        remoteAudioRef.current.setSinkId('').then(() => {
+          console.log("[AudioCall] 🔊 Audio output routing set successfully");
+        }).catch((err: any) => {
+          console.warn("[AudioCall] ⚠️ Could not set audio output:", err);
+        });
+      }
+      
       // Attempt to play the audio - SAME RETRY LOGIC AS VIDEO CALL
       remoteAudioRef.current.play().then(() => {
         console.log("[AudioCall] ✅ Remote audio playing successfully");

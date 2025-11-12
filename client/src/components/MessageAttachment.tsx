@@ -1,7 +1,8 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { File, FileText, Image, Music, Video, Download, Play, Pause, Volume2, VolumeX, X, Maximize, Minimize } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import AudioPlayer from '@/components/AudioPlayer';
+import AudioPlayerInline from '@/components/AudioPlayerInline';
+import { getApiBaseUrl } from '@/lib/api-client';
 
 interface MessageAttachmentProps {
   attachmentType: string;
@@ -20,6 +21,16 @@ export default function MessageAttachment({
 }: MessageAttachmentProps) {
   const [isFullscreen, setIsFullscreen] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
+  
+  // Helper function to convert relative URL to absolute URL for mobile
+  const getAbsoluteUrl = (url: string): string => {
+    if (url.startsWith('http://') || url.startsWith('https://')) {
+      return url; // Already absolute
+    }
+    // For relative URLs, prepend server base URL
+    const baseUrl = getApiBaseUrl();
+    return `${baseUrl}${url.startsWith('/') ? url : '/' + url}`;
+  };
   
   const formatFileSize = (bytes?: number): string => {
     if (!bytes) return '';
@@ -98,6 +109,8 @@ export default function MessageAttachment({
   };
 
   const renderContent = () => {
+    const absoluteUrl = getAbsoluteUrl(attachmentUrl); // Convert to absolute URL
+    
     switch (attachmentType) {
       case 'image':
         return (
@@ -110,7 +123,7 @@ export default function MessageAttachment({
             }}
           >
             <img 
-              src={attachmentUrl} 
+              src={absoluteUrl} 
               alt={attachmentName} 
               className="rounded-md object-contain cursor-pointer hover:opacity-80 transition-opacity"
               style={{
@@ -192,27 +205,27 @@ export default function MessageAttachment({
               }}
               onError={(e) => {
                 console.error('❌ Video playback error:', e);
-                console.error('❌ Video URL:', attachmentUrl);
+                console.error('❌ Video URL:', absoluteUrl);
               }}
               onLoadStart={() => {
-                console.log('📹 Video loading started:', attachmentUrl);
+                console.log('📹 Video loading started:', absoluteUrl);
               }}
               onCanPlay={() => {
-                console.log('✅ Video can play:', attachmentUrl);
+                console.log('✅ Video can play:', absoluteUrl);
               }}
               onLoadedMetadata={() => {
-                console.log('📊 Video metadata loaded:', attachmentUrl);
+                console.log('📊 Video metadata loaded:', absoluteUrl);
               }}
               onLoadedData={() => {
-                console.log('💾 Video data loaded:', attachmentUrl);
+                console.log('💾 Video data loaded:', absoluteUrl);
               }}
             >
-              <source src={attachmentUrl} type="video/mp4" />
-              <source src={attachmentUrl} type="video/webm" />
-              <source src={attachmentUrl} type="video/ogg" />
-              <source src={attachmentUrl} type="video/avi" />
+              <source src={absoluteUrl} type="video/mp4" />
+              <source src={absoluteUrl} type="video/webm" />
+              <source src={absoluteUrl} type="video/ogg" />
+              <source src={absoluteUrl} type="video/avi" />
               Browser Anda tidak mendukung tag video. 
-              <a href={attachmentUrl} target="_blank" rel="noopener noreferrer" className="text-blue-400 underline">
+              <a href={absoluteUrl} target="_blank" rel="noopener noreferrer" className="text-blue-400 underline">
                 Klik untuk mendownload video
               </a>
             </video>
@@ -265,13 +278,13 @@ export default function MessageAttachment({
                     preload="metadata"
                     playsInline
                     autoPlay
-                    src={attachmentUrl}
+                    src={absoluteUrl}
                     style={{ zIndex: 9998 }}
                   >
-                    <source src={attachmentUrl} type="video/mp4" />
-                    <source src={attachmentUrl} type="video/webm" />
-                    <source src={attachmentUrl} type="video/ogg" />
-                    <source src={attachmentUrl} type="video/avi" />
+                    <source src={absoluteUrl} type="video/mp4" />
+                    <source src={absoluteUrl} type="video/webm" />
+                    <source src={absoluteUrl} type="video/ogg" />
+                    <source src={absoluteUrl} type="video/avi" />
                     Browser Anda tidak mendukung tag video.
                   </video>
                 </div>
@@ -292,13 +305,6 @@ export default function MessageAttachment({
           </div>
         );
       case 'audio':
-        // Perbaiki URL audio
-        const audioUrl = attachmentUrl.startsWith('http') 
-          ? attachmentUrl 
-          : window.location.origin + attachmentUrl;
-          
-        console.log('Audio URL untuk player:', audioUrl);
-        
         return (
           <div className="mb-1">
             <div className="bg-[#222222] rounded-lg p-2">
@@ -310,7 +316,7 @@ export default function MessageAttachment({
               
               {/* Import AudioPlayer component untuk audio yang lebih bagus */}
               <div className="mb-2">
-                <AudioPlayer src={audioUrl} filename={attachmentName} />
+                <AudioPlayerInline src={absoluteUrl} filename={attachmentName} fileSize={attachmentSize} />
               </div>
               
               {/* Download button for audio files */}

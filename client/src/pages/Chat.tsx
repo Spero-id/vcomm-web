@@ -342,9 +342,8 @@ export default function Chat() {
     
     try {
       console.log('Loading lapsit reports for user:', user.callsign);
-      const response = await fetch('/api/lapsit/reports', {
+      const response = await apiFetch('/api/lapsit/reports', {
         method: 'GET',
-        credentials: 'include',
         headers: {
           'Accept': 'application/json',
           'Content-Type': 'application/json'
@@ -620,8 +619,7 @@ export default function Chat() {
             
             // Force fresh data fetch bypassing cache
             try {
-              const response = await fetch('/api/conversations', {
-                credentials: 'include',
+              const response = await apiFetch('/api/conversations', {
                 headers: { 'Accept': 'application/json' },
                 cache: 'no-cache'
               });
@@ -844,12 +842,11 @@ export default function Chat() {
   const fetchAllUsers = async () => {
     try {
       setIsLoadingPersonnel(true);
-      const response = await fetch('/api/all-users', {
+      const response = await apiFetch('/api/all-users', {
         headers: {
           'Accept': 'application/json',
           'Cache-Control': 'no-cache'
-        },
-        credentials: 'include'
+        }
       });
       
       if (response.ok) {

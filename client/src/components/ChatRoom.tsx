@@ -672,19 +672,19 @@ export default function ChatRoom({ chatId, isGroup, onBack }: ChatRoomProps) {
   useEffect(() => {
     if (isForwardDialogOpen) {
       // Fetch all users first
-      fetch('/api/all-users')
+      apiFetch('/api/all-users')
         .then(res => res.json())
         .then(users => {
           console.log("All users:", users);
           
           // Fetch direct chats
-          fetch('/api/direct-chats')
+          apiFetch('/api/direct-chats')
             .then(res => res.json())
             .then(directChats => {
               console.log("Direct chats:", directChats);
               
               // Fetch group chats
-              fetch('/api/rooms')
+              apiFetch('/api/rooms')
                 .then(res => res.json())
                 .then(rooms => {
                   console.log("Rooms:", rooms);

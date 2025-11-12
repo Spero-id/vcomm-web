@@ -2,6 +2,12 @@ import { createContext, useContext, useState, useEffect, ReactNode, useRef } fro
 import { useLocation } from 'wouter';
 import { useAuth } from '@/hooks/useAuth';
 import { apiFetch, getApiBaseUrl } from '@/lib/api-client';
+import { LocalNotifications } from '@capacitor/local-notifications';
+
+// Check if running in Capacitor
+const isCapacitor = () => {
+  return !!(window as any).Capacitor;
+};
 
 // 🚀 CENTRALIZED PROTECTED INTERVAL SYSTEM
 // Initialize global protected intervals set
@@ -1100,6 +1106,17 @@ export function CallProvider({ children }: { children: ReactNode }) {
     }
   }, []); // Only run once on mount
 
+  // Request notification permission on mobile
+  useEffect(() => {
+    if (isCapacitor()) {
+      LocalNotifications.requestPermissions().then(result => {
+        console.log('[CallContext] Notification permission:', result.display);
+      }).catch(err => {
+        console.error('[CallContext] Notification permission error:', err);
+      });
+    }
+  }, []);
+
   // Simple WebSocket connection - no reconnection, just stable connection
   useEffect(() => {
     if (!user) return;
@@ -1596,6 +1613,31 @@ export function CallProvider({ children }: { children: ReactNode }) {
       videoEnabled: false, // ⚠️ PREVENT EARLY MEDIA - video disabled until answered
       isMuted: true, // ⚠️ PREVENT EARLY MEDIA - muted until answered
     });
+
+    // 🔔 Show notification on mobile when app is in background
+    if (isCapacitor()) {
+      LocalNotifications.schedule({
+        notifications: [
+          {
+            id: 1,
+            title: `Incoming ${message.callType} call`,
+            body: `${message.fromUserName} is calling you`,
+            sound: 'default',
+            actionTypeId: 'INCOMING_CALL',
+            extra: {
+              callId: message.callId,
+              callType: message.callType,
+              fromUserId: message.fromUserId,
+              fromUserName: message.fromUserName
+            }
+          }
+        ]
+      }).then(() => {
+        console.log('[CallContext] 🔔 Notification scheduled for incoming call');
+      }).catch(err => {
+        console.error('[CallContext] ❌ Notification error:', err);
+      });
+    }
 
     // Process any pending WebRTC offers for this call
     setTimeout(() => {
@@ -2343,7 +2385,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
           console.log('[CallContext] Converting participant IDs to objects for regular update');
           
           // Call the same user names processing for regular updates
-          fetch('/api/all-users').then(response => response.json()).then(allUsers => {
+          apiFetch('/api/all-users').then(response => response.json()).then(allUsers => {
             const userMap = new Map();
             allUsers.forEach((user: any) => {
               userMap.set(user.id, user.callsign || user.fullName || `User ${user.id}`);
@@ -4612,7 +4654,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
       setTimeout(async () => {
         try {
           // Get updated participant names from server
-          const response = await fetch('/api/all-users');
+          const response = await apiFetch('/api/all-users');
           const allUsers = await response.json();
           
           // Create user map for name lookups
