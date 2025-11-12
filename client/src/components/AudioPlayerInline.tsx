@@ -1,5 +1,6 @@
-import React from 'react';
-import { Play, Volume2, MoreVertical } from 'lucide-react';
+import React, { useState, useRef, useEffect } from 'react';
+import { Play, Pause, Volume2, MoreVertical } from 'lucide-react';
+import { getApiBaseUrl } from '@/lib/api-client';
 
 // Mengganti tampilan pesan suara dengan sesuatu yang sama persis seperti screenshot
 // yang menggunakan warna hijau militer dan label UNCLASSIFIED
@@ -16,18 +17,137 @@ const AudioPlayerInline: React.FC<AudioPlayerInlineProps> = ({
   fileSize,
   timestamp
 }) => {
-  // Hard-code tampilan dulu untuk melihat apakah masalah ini ada pada pengambilan data
-  // atau pada tampilan komponen
-  
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [currentTime, setCurrentTime] = useState(0);
+  const [duration, setDuration] = useState(0);
+  const audioRef = useRef<HTMLAudioElement>(null);
+
+  // Helper function to convert relative URL to absolute URL for mobile
+  const getAbsoluteUrl = (url: string): string => {
+    if (url.startsWith('http://') || url.startsWith('https://')) {
+      return url; // Already absolute
+    }
+    // For relative URLs, prepend server base URL
+    const baseUrl = getApiBaseUrl();
+    return `${baseUrl}${url.startsWith('/') ? url : '/' + url}`;
+  };
+
+  const absoluteSrc = getAbsoluteUrl(src);
+
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio) return;
+
+    const updateTime = () => setCurrentTime(audio.currentTime);
+    const updateDuration = () => setDuration(audio.duration);
+    const handleEnded = () => setIsPlaying(false);
+
+    audio.addEventListener('timeupdate', updateTime);
+    audio.addEventListener('loadedmetadata', updateDuration);
+    audio.addEventListener('ended', handleEnded);
+
+    // Log untuk debugging
+    console.log('[AudioPlayerInline] Audio source:', absoluteSrc);
+    audio.addEventListener('error', (e) => {
+      console.error('[AudioPlayerInline] Audio load error:', e);
+      console.error('[AudioPlayerInline] Audio src:', absoluteSrc);
+    });
+    audio.addEventListener('loadeddata', () => {
+      console.log('[AudioPlayerInline] Audio loaded successfully');
+    });
+
+    return () => {
+      audio.removeEventListener('timeupdate', updateTime);
+      audio.removeEventListener('loadedmetadata', updateDuration);
+      audio.removeEventListener('ended', handleEnded);
+    };
+  }, [absoluteSrc]);
+
+  const togglePlayPause = async () => {
+    const audio = audioRef.current;
+    if (!audio) return;
+
+    try {
+      if (isPlaying) {
+        audio.pause();
+        setIsPlaying(false);
+      } else {
+        await audio.play();
+        setIsPlaying(true);
+      }
+    } catch (error) {
+      console.error('[AudioPlayerInline] Play error:', error);
+    }
+  };
+
+  const handleSeek = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    
+    const newTime = parseFloat(e.target.value);
+    audio.currentTime = newTime;
+    setCurrentTime(newTime);
+  };
+
+  const formatTime = (time: number): string => {
+    if (!isFinite(time)) return '0:00';
+    const minutes = Math.floor(time / 60);
+    const seconds = Math.floor(time % 60);
+    return `${minutes}:${seconds.toString().padStart(2, '0')}`;
+  };
+
   return (
     <div className="w-full max-w-[90%]">
+      {/* Hidden audio element */}
+      <audio ref={audioRef} src={absoluteSrc} preload="metadata" />
+      
       {/* Header Pesan Suara - dengan warna hijau militer */}
       <div className="flex items-center justify-between bg-[#47573a] rounded-t-md px-3 py-2">
         <div className="flex items-center space-x-2">
           <Volume2 className="h-4 w-4 text-white" />
           <span className="text-white text-sm">Pesan Suara</span>
         </div>
-        <MoreVertical className="h-4 w-4 text-white/70" />
+        {filename && (
+          <span className="text-white/70 text-xs truncate max-w-[120px]" title={filename}>
+            {filename}
+          </span>
+        )}
+      </div>
+      
+      {/* Player Controls */}
+      <div className="bg-[#394733] px-3 py-2">
+        <div className="flex items-center space-x-3">
+          {/* Play/Pause Button */}
+          <button
+            onClick={togglePlayPause}
+            className="flex-shrink-0 w-8 h-8 rounded-full bg-green-600 hover:bg-green-700 flex items-center justify-center transition-colors"
+          >
+            {isPlaying ? (
+              <Pause className="h-4 w-4 text-white" />
+            ) : (
+              <Play className="h-4 w-4 text-white ml-0.5" />
+            )}
+          </button>
+
+          {/* Progress Bar */}
+          <div className="flex-1">
+            <input
+              type="range"
+              min="0"
+              max={duration || 0}
+              value={currentTime}
+              onChange={handleSeek}
+              className="w-full h-1 bg-gray-600 rounded-lg appearance-none cursor-pointer"
+              style={{
+                background: `linear-gradient(to right, #8ba742 0%, #8ba742 ${(currentTime / (duration || 1)) * 100}%, #4a5568 ${(currentTime / (duration || 1)) * 100}%, #4a5568 100%)`
+              }}
+            />
+            <div className="flex justify-between text-xs text-gray-300 mt-1">
+              <span>{formatTime(currentTime)}</span>
+              <span>{formatTime(duration)}</span>
+            </div>
+          </div>
+        </div>
       </div>
       
       {/* UNCLASSIFIED status dan durasi */}
@@ -37,7 +157,7 @@ const AudioPlayerInline: React.FC<AudioPlayerInlineProps> = ({
           <span className="text-xs text-green-300 uppercase">UNCLASSIFIED</span>
         </div>
         <span className="text-xs text-gray-300">
-          0:05 yang lalu
+          {timestamp || formatTime(duration)}
         </span>
       </div>
     </div>

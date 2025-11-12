@@ -31,9 +31,10 @@ app.use((req, res, next) => {
   if (origin && allowedOrigins.includes(origin)) {
     res.header('Access-Control-Allow-Origin', origin);
     res.header('Access-Control-Allow-Credentials', 'true');
-  } else if (!origin) {
-    // For requests without origin (like mobile apps), allow localhost
-    res.header('Access-Control-Allow-Origin', 'http://localhost');
+  } else {
+    // For requests without origin (like mobile apps with fetch), allow the request
+    // Mobile apps using Capacitor may not send origin header
+    res.header('Access-Control-Allow-Origin', '*');
     res.header('Access-Control-Allow-Credentials', 'true');
   }
   

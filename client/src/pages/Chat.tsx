@@ -22,7 +22,7 @@ import { Separator } from "@/components/ui/separator";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { apiRequest, queryClient } from '@/lib/queryClient';
-import { apiFetch } from '@/lib/api-client';
+import { apiFetch, getApiBaseUrl } from '@/lib/api-client';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { compressImage, shouldCompressImage, shouldCompressVideo, getCompressionMessage } from '@/utils/imageCompression';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -30,6 +30,11 @@ import { useQuery } from '@tanstack/react-query';
 import { usePWA } from '../hooks/usePWA';
 import { Download, Smartphone } from 'lucide-react';
 import { useMenuConfig } from '../hooks/useMenuConfig';
+
+// Helper to check if running in Capacitor
+const isCapacitor = () => {
+  return !!(window as any).Capacitor;
+};
 
 // PWA Install Button Component
 const PWAInstallButton = () => {
@@ -674,6 +679,14 @@ export default function Chat() {
       window.removeEventListener('new-message', handleNewMessage as EventListener);
     };
   }, [user]);
+  
+  // Auto-fetch personnel list when personnel view is opened
+  useEffect(() => {
+    if (activeView === 'personnel' && allUsers.length === 0) {
+      console.log('[Chat] Personnel view opened, fetching users...');
+      fetchAllUsers();
+    }
+  }, [activeView]);
 
   // Update chats state when React Query data changes
   useEffect(() => {
@@ -841,7 +854,10 @@ export default function Chat() {
   // Fetch all users for personnel list
   const fetchAllUsers = async () => {
     try {
+      console.log('[Chat] 🔍 Fetching all users for personnel list...');
+      console.log('[Chat] API Base URL:', getApiBaseUrl());
       setIsLoadingPersonnel(true);
+      
       const response = await apiFetch('/api/all-users', {
         headers: {
           'Accept': 'application/json',
@@ -849,15 +865,28 @@ export default function Chat() {
         }
       });
       
+      console.log('[Chat] API response status:', response.status);
+      console.log('[Chat] API response ok:', response.ok);
+      
       if (response.ok) {
         const data = await response.json();
-        console.log(`Fetched ${data.length} users for personnel list`);
+        console.log(`[Chat] ✅ Fetched ${data.length} users for personnel list`);
+        console.log('[Chat] User data sample:', data.length > 0 ? data[0] : 'No users');
         setAllUsers(data);
       } else {
-        console.error(`Failed to fetch users: ${response.status} ${response.statusText}`);
+        const errorText = await response.text();
+        console.error(`[Chat] ❌ Failed to fetch users: ${response.status} ${response.statusText}`);
+        console.error('[Chat] Error response:', errorText);
       }
-    } catch (error) {
-      console.error('Error fetching all users:', error);
+    } catch (error: any) {
+      console.error('[Chat] ❌ Error fetching all users:', error);
+      console.error('[Chat] Error message:', error?.message);
+      console.error('[Chat] Error stack:', error?.stack);
+      
+      // Show user-friendly error in mobile
+      if (isCapacitor()) {
+        alert(`Gagal memuat daftar personel.\nPastikan koneksi ke server ${getApiBaseUrl()} tersedia.\n\nError: ${error?.message || 'Network error'}`);
+      }
     } finally {
       setIsLoadingPersonnel(false);
     }
