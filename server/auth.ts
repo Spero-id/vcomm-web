@@ -2,6 +2,7 @@ import express, { Request, Response, NextFunction } from 'express';
 import session from 'express-session';
 import bcrypt from 'bcryptjs';
 import connectPg from 'connect-pg-simple';
+import crypto from 'crypto';
 import { storage } from './storage';
 import { loginSchema, registerUserSchema } from '@shared/schema';
 
@@ -31,10 +32,13 @@ export function getSession() {
       // Use session token from header if available (mobile app)
       const sessionToken = req.headers['x-session-token'];
       if (sessionToken && typeof sessionToken === 'string') {
+        console.log('[Session] Using session token from header:', sessionToken);
         return sessionToken;
       }
       // Otherwise generate new session ID
-      return require('crypto').randomBytes(16).toString('hex');
+      const newId = crypto.randomBytes(16).toString('hex');
+      console.log('[Session] Generated new session ID:', newId);
+      return newId;
     },
     cookie: {
       httpOnly: false, // Allow JavaScript access for mobile app
