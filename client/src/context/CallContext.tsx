@@ -1149,6 +1149,20 @@ export function CallProvider({ children }: { children: ReactNode }) {
       };
       
       window.addEventListener('send-websocket-message', handleSendWebSocketMessage as EventListener);
+
+      // Start native background service on Capacitor (so native service can also maintain a socket / notifications)
+      if (isCapacitor()) {
+        try {
+          const serverHost = localStorage.getItem('vcomm_server_host') || '192.168.1.100';
+          const serverPort = localStorage.getItem('vcomm_server_port') || '5000';
+          const wsUrlForService = `wss://${serverHost}:${serverPort}/ws`;
+          BackgroundService.start({ wsUrl: wsUrlForService, userId: user?.id, sessionToken: localStorage.getItem('vcomm_session_token') ?? undefined })
+            .then(() => console.log('[CallContext] ✅ BackgroundService started'))
+            .catch(err => console.error('[CallContext] ❌ BackgroundService start error:', err));
+        } catch (err) {
+          console.error('[CallContext] Error while starting BackgroundService:', err);
+        }
+      }
       
       // Authenticate user with WebSocket
       if (user?.id) {

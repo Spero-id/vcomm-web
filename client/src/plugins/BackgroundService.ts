@@ -1,7 +1,7 @@
 import { registerPlugin } from '@capacitor/core';
 
 export interface BackgroundServicePlugin {
-  start(): Promise<void>;
+  start(options?: { wsUrl?: string; userId?: number; sessionToken?: string }): Promise<void>;
   stop(): Promise<void>;
 }
 

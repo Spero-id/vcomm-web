@@ -16,7 +16,7 @@ RED='\033[0;31m'
 NC='\033[0m' # No Color
 
 # Step 1: Check dependencies
-echo -e "${BLUE}[1/5]${NC} Checking dependencies..."
+echo -e "${BLUE}[1/6]${NC} Checking dependencies..."
 if ! command -v npm &> /dev/null; then
     echo -e "${RED}❌ npm not found. Please install Node.js${NC}"
     exit 1
@@ -32,15 +32,15 @@ echo ""
 
 # Step 2: Install npm packages (if needed)
 if [ ! -d "node_modules" ]; then
-    echo -e "${BLUE}[2/5]${NC} Installing npm packages..."
+    echo -e "${BLUE}[2/6]${NC} Installing npm packages..."
     npm install
 else
-    echo -e "${BLUE}[2/5]${NC} Skipping npm install (node_modules exists)"
+    echo -e "${BLUE}[2/6]${NC} Skipping npm install (node_modules exists)"
 fi
 echo ""
 
 # Step 3: Build web application
-echo -e "${BLUE}[3/5]${NC} Building web application..."
+echo -e "${BLUE}[3/6]${NC} Building web application..."
 npm run build
 echo -e "${GREEN}✓${NC} Web build complete"
 echo ""
@@ -51,8 +51,13 @@ npx cap sync
 echo -e "${GREEN}✓${NC} Sync complete"
 echo ""
 
+# Step 4.5: Fix background-runner dependency
+echo -e "${BLUE}[4.5/6]${NC} Fixing background-runner dependencies..."
+./fix-background-runner.sh
+echo ""
+
 # Step 5: Build APK
-echo -e "${BLUE}[5/5]${NC} Building Android APK..."
+echo -e "${BLUE}[5/6]${NC} Building Android APK..."
 cd android
 
 # Check if gradlew exists
