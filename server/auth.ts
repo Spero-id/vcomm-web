@@ -25,8 +25,8 @@ export function getSession() {
   return session({
     secret: process.env.SESSION_SECRET || 'vcomm-military-secret-key',
     store: sessionStore,
-    resave: true,
-    saveUninitialized: true,
+    resave: false, // Don't save session if unmodified
+    saveUninitialized: false, // Don't create session until something stored
     // Custom session ID from header for mobile app
     genid: (req) => {
       // Use session token from header if available (mobile app)
