@@ -3,6 +3,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { queryClient } from "@/lib/queryClient";
 import { Toaster } from "@/components/ui/toaster";
 import React, { useState, useEffect } from "react";
+import { apiFetch } from "@/lib/api-client";
 
 import Login from "@/pages/Login";
 import Register from "@/pages/Register";
@@ -19,6 +20,7 @@ import AudioTest from "@/components/AudioTest";
 import { CallProvider } from "@/context/CallContext";
 import { useServiceWorker } from "@/hooks/useServiceWorker";
 import { usePWA } from "@/hooks/usePWA";
+import { ServerSetup } from "@/components/ServerSetup";
 
 // Admin Guard Component
 function AdminGuard({ children }: { children: React.ReactNode }) {
@@ -28,9 +30,7 @@ function AdminGuard({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     async function checkAdminAuth() {
       try {
-        const response = await fetch('/api/auth/user', {
-          credentials: 'include'
-        });
+        const response = await apiFetch('/api/auth/user', {});
         
         if (!response.ok) {
           alert('Anda belum login. Silakan login terlebih dahulu.');
@@ -73,6 +73,7 @@ function AdminGuard({ children }: { children: React.ReactNode }) {
   return isAuthorized ? children : null;
 }
 
+
 // Super Admin Guard Component
 function SuperAdminGuard({ children }: { children: React.ReactNode }) {
   const [isAuthorized, setIsAuthorized] = useState(false);
@@ -81,9 +82,7 @@ function SuperAdminGuard({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     async function checkSuperAdminAuth() {
       try {
-        const response = await fetch('/api/auth/user', {
-          credentials: 'include'
-        });
+        const response = await apiFetch('/api/auth/user', {});
         
         if (!response.ok) {
           alert('Anda belum login. Silakan login terlebih dahulu.');
@@ -134,9 +133,7 @@ function AuthCheck({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     async function checkLogin() {
       try {
-        const response = await fetch('/api/auth/user', {
-          credentials: 'include'
-        });
+        const response = await apiFetch('/api/auth/user', {});
         
         if (response.ok) {
           const userData = await response.json();
@@ -334,6 +331,7 @@ function BackgroundManager() {
 export default function App() {
   return (
     <QueryClientProvider client={queryClient}>
+      <ServerSetup />
       <BackgroundManager />
       <Toaster />
       <Router />

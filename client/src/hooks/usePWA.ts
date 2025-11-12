@@ -1,5 +1,10 @@
 import { useEffect, useState } from 'react';
 
+// Capacitor detection helper
+const isCapacitor = () => {
+  return !!(window as any).Capacitor;
+};
+
 export function usePWA() {
   const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
   const [isInstallable, setIsInstallable] = useState(false);
@@ -7,6 +12,12 @@ export function usePWA() {
   const [isStandalone, setIsStandalone] = useState(false);
 
   useEffect(() => {
+    // DISABLE PWA features for Capacitor
+    if (isCapacitor()) {
+      console.log('NXZZ-VComm: PWA disabled for Capacitor mode');
+      return;
+    }
+
     console.log('NXZZ-VComm: PWA hook initializing...');
     console.log('NXZZ-VComm: Protocol:', window.location.protocol);
     console.log('NXZZ-VComm: Host:', window.location.host);

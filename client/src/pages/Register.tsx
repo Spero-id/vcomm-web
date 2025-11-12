@@ -11,6 +11,7 @@ import iconPath from "@assets/Icon Chat NXXZ.png";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useQuery } from "@tanstack/react-query";
+import { apiFetch } from "@/lib/api-client";
 
 // Registration validation schema
 const registerSchema = z.object({
@@ -49,10 +50,51 @@ export default function Register() {
   });
 
   // Fetch branches from database (public endpoints)
-  const { data: branches } = useQuery({
+  const { data: branches, isLoading: branchesLoading, error: branchesError } = useQuery({
     queryKey: ['/api/public/branches'],
-    retry: false,
+    queryFn: async () => {
+      console.log('[Register] Fetching branches...');
+      
+      // Simple HTTP fetch without credentials with timeout
+      const url = 'http://31.97.50.227:5000/api/public/branches';
+      console.log('[Register] URL:', url);
+      
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 10000); // 10 second timeout
+      
+      try {
+        const response = await fetch(url, {
+          method: 'GET',
+          headers: {
+            'Accept': 'application/json',
+          },
+          signal: controller.signal
+        });
+        
+        clearTimeout(timeoutId);
+        console.log('[Register] Response status:', response.status);
+        
+        if (!response.ok) {
+          console.error('[Register] Failed to fetch branches:', response.status);
+          const errorText = await response.text();
+          console.error('[Register] Error response:', errorText);
+          throw new Error('Failed to fetch branches');
+        }
+        const data = await response.json();
+        console.log('[Register] Branches loaded:', data);
+        return data;
+      } catch (error) {
+        clearTimeout(timeoutId);
+        console.error('[Register] Fetch error:', error);
+        throw error;
+      }
+    },
+    retry: 3,
+    retryDelay: 1000,
   });
+
+  // Log branches state
+  console.log('[Register] Branches state:', { branches, branchesLoading, branchesError });
 
   // Watch branch selection to fetch ranks accordingly
   const selectedBranch = form.watch("branch");
@@ -62,13 +104,41 @@ export default function Register() {
     queryKey: ['/api/public/ranks', selectedBranch],
     queryFn: async () => {
       if (!selectedBranch) return [];
-      const params = new URLSearchParams({ branch: selectedBranch });
-      const response = await fetch(`/api/public/ranks?${params}`);
-      if (!response.ok) throw new Error('Failed to fetch ranks');
-      return response.json();
+      
+      const url = `http://31.97.50.227:5000/api/public/ranks?branch=${selectedBranch}`;
+      console.log('[Register] Fetching ranks from:', url);
+      
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 10000); // 10 second timeout
+      
+      try {
+        const response = await fetch(url, {
+          method: 'GET',
+          headers: {
+            'Accept': 'application/json',
+          },
+          signal: controller.signal
+        });
+        
+        clearTimeout(timeoutId);
+        
+        if (!response.ok) {
+          const errorText = await response.text();
+          console.error('[Register] Failed to fetch ranks:', errorText);
+          throw new Error('Failed to fetch ranks');
+        }
+        const data = await response.json();
+        console.log('[Register] Ranks loaded:', data);
+        return data;
+      } catch (error) {
+        clearTimeout(timeoutId);
+        console.error('[Register] Fetch ranks error:', error);
+        throw error;
+      }
     },
     enabled: !!selectedBranch,
-    retry: false,
+    retry: 3,
+    retryDelay: 1000,
   });
 
   const onSubmit = async (values: RegisterValues) => {
@@ -79,13 +149,12 @@ export default function Register() {
       
       // Tambahkan penanganan error untuk mencegah error WebSocket
       try {
-        const response = await fetch("/api/auth/register", {
+        const response = await apiFetch("/api/auth/register", {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
           },
           body: JSON.stringify(registerData),
-          credentials: "include"
         });
         
         if (!response.ok) {
@@ -228,10 +297,16 @@ export default function Register() {
                         form.setValue("rank", "");
                       }}
                       defaultValue={field.value}
+                      disabled={branchesLoading}
                     >
                       <FormControl>
-                        <SelectTrigger className="w-full bg-[#222222] border border-[#444444] p-3 text-white placeholder:text-[#555555] h-12">
-                          <SelectValue placeholder="SELECT BRANCH FIRST" />
+                        <SelectTrigger className="w-full bg-[#222222] border border-[#444444] p-3 text-white placeholder:text-[#555555] h-12 disabled:opacity-50">
+                          <SelectValue placeholder={
+                            branchesLoading ? "LOADING..." :
+                            branchesError ? "FAILED TO LOAD BRANCHES" :
+                            !branches?.length ? "NO BRANCHES AVAILABLE" :
+                            "SELECT BRANCH"
+                          } />
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent className="bg-[#222222] border border-[#444444] text-white">
@@ -243,6 +318,9 @@ export default function Register() {
                       </SelectContent>
                     </Select>
                     <FormMessage className="text-red-500 text-xs" />
+                    {branchesError && (
+                      <p className="text-red-500 text-xs mt-1">Gagal memuat data satuan. Periksa koneksi internet.</p>
+                    )}
                   </FormItem>
                 )}
               />

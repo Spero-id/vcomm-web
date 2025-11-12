@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useAuth } from "@/hooks/useAuth";
+import { apiFetch } from "@/lib/api-client";
 import AdminComplete from "./AdminComplete";
 
 export default function SuperAdmin() {
@@ -10,9 +11,7 @@ export default function SuperAdmin() {
     // Enhanced authentication check
     const checkSuperAdminAccess = async () => {
       try {
-        const response = await fetch('/api/auth/user', {
-          credentials: 'include'
-        });
+        const response = await apiFetch('/api/auth/user', {});
         
         if (!response.ok) {
           // Not authenticated at all

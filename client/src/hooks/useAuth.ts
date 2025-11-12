@@ -3,6 +3,7 @@ import { useState, useEffect } from "react";
 import { User } from "@shared/schema";
 import { useToast } from "./use-toast";
 import { useLocation } from "wouter";
+import { apiFetch, apiRequest } from "../lib/api-client";
 
 interface AuthState {
   user: User | null;
@@ -39,18 +40,24 @@ export function useAuth(): AuthState & {
   // Fungsi untuk login
   const login = async (callsign: string, password: string): Promise<User> => {
     try {
-      const response = await fetch("/api/auth/login", {
+      const response = await apiFetch("/api/auth/login", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({ callsign, password }),
-        credentials: "include"
       });
 
       if (!response.ok) {
         const errorData = await response.json();
         throw new Error(errorData.message || "Login gagal");
+      }
+
+      // Get session token from response header
+      const sessionToken = response.headers.get('X-Session-Token');
+      if (sessionToken) {
+        localStorage.setItem('vcomm_session_token', sessionToken);
+        console.log('[Auth] Session token saved:', sessionToken);
       }
 
       const userData = await response.json();
@@ -75,28 +82,27 @@ export function useAuth(): AuthState & {
   // Fungsi untuk logout
   const logout = async (): Promise<void> => {
     try {
-      const response = await fetch("/api/auth/logout", {
+      await apiRequest("/api/auth/logout", {
         method: "POST",
-        credentials: "include"
       });
 
-      if (response.ok) {
-        // Clear query cache
-        queryClient.clear();
-        
-        // Set user data to null
-        queryClient.setQueryData(["/api/auth/user"], null);
-        
-        toast({
-          title: "Logout berhasil",
-          description: "Anda telah keluar dari sistem",
-        });
-        
-        // Redirect ke login setelah logout berhasil
-        setLocation("/login");
-      } else {
-        throw new Error("Gagal logout");
-      }
+      // Clear session token
+      localStorage.removeItem('vcomm_session_token');
+      console.log('[Auth] Session token cleared');
+
+      // Clear query cache
+      queryClient.clear();
+      
+      // Set user data to null
+      queryClient.setQueryData(["/api/auth/user"], null);
+      
+      toast({
+        title: "Logout berhasil",
+        description: "Anda telah keluar dari sistem",
+      });
+      
+      // Redirect ke login setelah logout berhasil
+      setLocation("/login");
     } catch (error) {
       console.error("Logout error:", error);
       toast({

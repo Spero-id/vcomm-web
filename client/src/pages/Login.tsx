@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import iconPath from "@assets/Icon Chat NXXZ.png";
 import { Input } from "@/components/ui/input";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { apiFetch } from "@/lib/api-client";
 
 // Login validation schema
 const loginSchema = z.object({
@@ -48,7 +49,7 @@ export default function Login() {
       });
 
       // Check if user is super admin for redirect
-      const userResponse = await fetch('/api/auth/user', { credentials: 'include' });
+      const userResponse = await apiFetch('/api/auth/user', {});
       if (userResponse.ok) {
         const userData = await userResponse.json();
         if (userData.role === 'super_admin') {

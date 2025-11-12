@@ -24,9 +24,10 @@
     <!-- Prevent zooming on mobile -->
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     
-    <!-- Service Worker Registration -->
+    <!-- Service Worker Registration - DISABLED for Capacitor -->
     <script>
-      if ('serviceWorker' in navigator) {
+      // Only register SW for web browser, NOT Capacitor
+      if ('serviceWorker' in navigator && !window.Capacitor) {
         window.addEventListener('load', () => {
           navigator.serviceWorker.register('/sw.js')
             .then((registration) => {
@@ -36,6 +37,8 @@
               console.log('[PWA] SW registration failed: ', registrationError);
             });
         });
+      } else if (window.Capacitor) {
+        console.log('[PWA] SW disabled for Capacitor mode');
       }
     </script>
     

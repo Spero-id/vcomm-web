@@ -14,9 +14,29 @@ const app = express();
 // Enable trust proxy for proper IP handling
 app.set('trust proxy', 1);
 
-// Add CORS headers for development
+// Add CORS headers for development and mobile apps
 app.use((req, res, next) => {
-  res.header('Access-Control-Allow-Origin', '*');
+  const origin = req.headers.origin;
+  
+  // Allow requests from localhost (mobile apps) and specific domains
+  const allowedOrigins = [
+    'http://localhost',
+    'http://localhost:5000',
+    'http://31.97.50.227:5000',
+    'capacitor://localhost',
+    'ionic://localhost',
+    'http://localhost:5173'
+  ];
+  
+  if (origin && allowedOrigins.includes(origin)) {
+    res.header('Access-Control-Allow-Origin', origin);
+    res.header('Access-Control-Allow-Credentials', 'true');
+  } else if (!origin) {
+    // For requests without origin (like mobile apps), allow localhost
+    res.header('Access-Control-Allow-Origin', 'http://localhost');
+    res.header('Access-Control-Allow-Credentials', 'true');
+  }
+  
   res.header('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
   res.header('Access-Control-Allow-Headers', 'Origin, X-Requested-With, Content-Type, Accept, Authorization');
   

@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { queryClient, apiRequest } from "@/lib/queryClient";
+import { apiFetch } from "@/lib/api-client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -41,9 +42,7 @@ export default function Admin() {
     // Enhanced authentication check for admin access
     const checkAdminAccess = async () => {
       try {
-        const response = await fetch('/api/auth/user', {
-          credentials: 'include'
-        });
+        const response = await apiFetch('/api/auth/user', {});
         
         if (!response.ok) {
           // Not authenticated at all

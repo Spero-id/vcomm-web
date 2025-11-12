@@ -26,19 +26,34 @@ export function getSession() {
     store: sessionStore,
     resave: true,
     saveUninitialized: true,
+    // Custom session ID from header for mobile app
+    genid: (req) => {
+      // Use session token from header if available (mobile app)
+      const sessionToken = req.headers['x-session-token'];
+      if (sessionToken && typeof sessionToken === 'string') {
+        return sessionToken;
+      }
+      // Otherwise generate new session ID
+      return require('crypto').randomBytes(16).toString('hex');
+    },
     cookie: {
-      httpOnly: true,
+      httpOnly: false, // Allow JavaScript access for mobile app
       maxAge: sessionTtl,
-      // Disable secure for development
+      // Disable secure for HTTP development and mobile app
       secure: false,
-      sameSite: 'lax',
+      // Disable sameSite for mobile app compatibility
+      sameSite: false,
       path: '/'
     },
   });
 }
 
 export const isAuthenticated = (req: Request, res: Response, next: NextFunction) => {
-  console.log("Checking authentication:", req.session?.user ? "User found" : "No user in session");
+  console.log("Checking authentication:");
+  console.log("  Session ID:", req.sessionID);
+  console.log("  Session user:", req.session?.user);
+  console.log("  Cookies:", req.headers.cookie);
+  
   if (!req.session || !req.session.user) {
     return res.status(401).json({ message: "Unauthorized" });
   }
@@ -95,6 +110,23 @@ export async function setupAuth(app: express.Express) {
         branch: user.branch
       };
       
+      // Force session save for mobile app compatibility
+      await new Promise<void>((resolve, reject) => {
+        req.session.save((err) => {
+          if (err) {
+            console.error('Session save error:', err);
+            reject(err);
+          } else {
+            console.log('Registration: Session saved. Session ID:', req.sessionID);
+            resolve();
+          }
+        });
+      });
+      
+      // Send session token in response header for mobile app
+      res.setHeader('X-Session-Token', req.sessionID);
+      console.log('Sending session token to client:', req.sessionID);
+      
       // Return user without password
       const { password, ...userWithoutPassword } = user;
       res.status(201).json(userWithoutPassword);
@@ -138,11 +170,29 @@ export async function setupAuth(app: express.Express) {
         branch: user.branch
       };
       
+      // Force session save for mobile app compatibility
+      await new Promise<void>((resolve, reject) => {
+        req.session.save((err) => {
+          if (err) {
+            console.error('Session save error:', err);
+            reject(err);
+          } else {
+            console.log('Session saved successfully. Session ID:', req.sessionID);
+            console.log('Session user:', req.session.user);
+            resolve();
+          }
+        });
+      });
+      
       // Update user status to online
       await storage.updateUserStatus(user.id, 'online');
       
       // Return user without password
       const { password: _, ...userWithoutPassword } = user;
+      
+      // Send session token in response header for mobile app
+      res.setHeader('X-Session-Token', req.sessionID);
+      console.log('Sending session token to client:', req.sessionID);
       
       // Check if user is super admin for redirect
       if (user.role === 'super_admin') {

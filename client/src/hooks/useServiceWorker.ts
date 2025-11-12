@@ -1,11 +1,22 @@
 import { useEffect, useState } from 'react';
 
+// Capacitor detection helper
+const isCapacitor = () => {
+  return !!(window as any).Capacitor;
+};
+
 export function useServiceWorker() {
   const [isRegistered, setIsRegistered] = useState(false);
   const [registration, setRegistration] = useState<ServiceWorkerRegistration | null>(null);
   const [isSupported, setIsSupported] = useState(false);
 
   useEffect(() => {
+    // DISABLE Service Worker for Capacitor - it blocks fetch requests!
+    if (isCapacitor()) {
+      console.log('[SW] Service Worker disabled for Capacitor mode');
+      return;
+    }
+
     // Check if service workers are supported
     if ('serviceWorker' in navigator) {
       setIsSupported(true);
