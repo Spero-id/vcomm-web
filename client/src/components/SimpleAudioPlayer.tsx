@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
 import { Play, Pause, Volume2 } from 'lucide-react';
+import { getApiBaseUrl } from '@/lib/api-client';
 
 interface SimpleAudioPlayerProps {
   audioUrl: string;
@@ -14,7 +15,7 @@ export default function SimpleAudioPlayer({ audioUrl, messageId, timestamp }: Si
   const [progress, setProgress] = useState(0);
   const audioRef = useRef<HTMLAudioElement>(null);
 
-  // Pastikan URL audio lengkap dan benar
+  // Pastikan URL audio lengkap dan benar - FIXED untuk Capacitor
   const getFullUrl = (url: string) => {
     if (!url) return '';
     if (url.startsWith('http') || url.startsWith('blob:')) return url;
@@ -32,7 +33,11 @@ export default function SimpleAudioPlayer({ audioUrl, messageId, timestamp }: Si
       normalizedUrl = '/' + url;
     }
     
-    return window.location.origin + normalizedUrl;
+    // FIXED: Gunakan getApiBaseUrl() untuk mendukung Capacitor
+    const baseUrl = getApiBaseUrl();
+    const fullUrl = baseUrl + normalizedUrl;
+    console.log(`[SimpleAudioPlayer] Converting ${url} to ${fullUrl}`);
+    return fullUrl;
   };
 
   // Format time dari seconds ke mm:ss
@@ -184,40 +189,9 @@ export default function SimpleAudioPlayer({ audioUrl, messageId, timestamp }: Si
           ref={audioRef}
           preload="metadata"
           style={{ display: 'none' }}
+          src={getFullUrl(audioUrl)}
         >
-          {/* Log URL untuk debugging */}
-          {console.log(`Trying to play audio from URL: ${audioUrl}`)}
-          {console.log(`File name extracted: ${audioUrl.split('/').pop()}`)}
-          
-          {/* Coba dengan berbagai format file dan path */}
-          {/* Format WEBM */}
-          <source src={audioUrl} type="audio/webm" />
-          <source src={`/uploads/${audioUrl.split('/').pop()}`} type="audio/webm" />
-          
-          {/* Format MP3 sebagai fallback */}
-          <source src={audioUrl.replace('.webm', '.mp3')} type="audio/mpeg" />
-          <source src={`/uploads/${audioUrl.split('/').pop()?.replace('.webm', '.mp3')}`} type="audio/mpeg" />
-          
-          {/* Cari berdasarkan ID file jika menggunakan format voice_note_xxx.webm */}
-          {audioUrl.includes('voice_note_') && (
-            <>
-              <source 
-                src={`/uploads/${Array.from(audioUrl.matchAll(/voice_note_(\d+)/g))[0]?.[1]}.webm`}
-                type="audio/webm" 
-              />
-              <source 
-                src={`/uploads/${Array.from(audioUrl.matchAll(/voice_note_(\d+)/g))[0]?.[1]}.mp3`}
-                type="audio/mpeg" 
-              />
-            </>
-          )}
-          
-          {/* URL dengan lokasi absolut */}
-          <source src={getFullUrl(audioUrl)} type="audio/webm" />
-          <source src={getFullUrl(audioUrl.replace('.webm', '.mp3'))} type="audio/mpeg" />
-          
-          {/* Pesan fallback jika audio tidak didukung */}
-          Browser Anda tidak mendukung pemutaran audio.
+          Your browser does not support the audio element.
         </audio>
         
         {/* Player control */}
