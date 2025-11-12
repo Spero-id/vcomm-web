@@ -1,7 +1,7 @@
 import { createContext, useContext, useState, useEffect, ReactNode, useRef } from 'react';
 import { useLocation } from 'wouter';
 import { useAuth } from '@/hooks/useAuth';
-import { apiFetch } from '@/lib/api-client';
+import { apiFetch, getApiBaseUrl } from '@/lib/api-client';
 
 // 🚀 CENTRALIZED PROTECTED INTERVAL SYSTEM
 // Initialize global protected intervals set
@@ -1106,8 +1106,13 @@ export function CallProvider({ children }: { children: ReactNode }) {
 
     console.log('[CallContext] Creating stable WebSocket for calls...');
     
-    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const wsUrl = `${protocol}//${window.location.host}/ws`;
+    // Get base URL for both web and mobile
+    const baseUrl = getApiBaseUrl();
+    const url = new URL(baseUrl);
+    const protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
+    const wsUrl = `${protocol}//${url.host}/ws`;
+    
+    console.log('[CallContext] WebSocket URL:', wsUrl);
     const websocket = new WebSocket(wsUrl);
 
     websocket.onopen = () => {

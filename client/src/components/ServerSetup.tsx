@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { useLocation } from 'wouter';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -8,9 +9,13 @@ const isCapacitor = () => {
 };
 
 export function ServerSetup() {
+  const [location] = useLocation();
   const [serverHost, setServerHost] = useState('31.97.50.227'); // Default IP
   const [serverPort, setServerPort] = useState('5000');
   const [isSetup, setIsSetup] = useState(false);
+
+  // Only show on login or register pages
+  const showServerSetup = location === '/login' || location === '/register' || location === '/';
 
   useEffect(() => {
     // Load saved server config
@@ -46,8 +51,8 @@ export function ServerSetup() {
     setIsSetup(false);
   };
 
-  // Only show on Capacitor (Android)
-  if (!isCapacitor()) {
+  // Only show on Capacitor (Android) AND on login/register pages
+  if (!isCapacitor() || !showServerSetup) {
     return null;
   }
 
