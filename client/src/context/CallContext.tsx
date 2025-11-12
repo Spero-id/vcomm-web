@@ -3288,15 +3288,41 @@ export function CallProvider({ children }: { children: ReactNode }) {
         stopWaitingTone();
         
         // Find and setup audio element for remote stream
-        setTimeout(() => {
+        setTimeout(async () => {
           const audioElement = document.querySelector('#remoteAudio') as HTMLAudioElement;
           if (audioElement) {
+            console.log('[CallContext] 🎵 Setting up remote audio element...');
             audioElement.srcObject = remoteStream;
             audioElement.volume = 1.0;
+            audioElement.muted = false;
+            
+            // Check AudioContext state (mobile may suspend it)
+            try {
+              const audioContext = new (window.AudioContext || (window as any).webkitAudioContext)();
+              console.log('[CallContext] AudioContext state:', audioContext.state);
+              
+              if (audioContext.state === 'suspended') {
+                console.log('[CallContext] AudioContext suspended - attempting resume...');
+                await audioContext.resume();
+                console.log('[CallContext] AudioContext resumed:', audioContext.state);
+              }
+            } catch (e) {
+              console.log('[CallContext] AudioContext check failed (non-critical):', e);
+            }
+            
+            // Log remote stream details
+            const audioTracks = remoteStream.getAudioTracks();
+            console.log('[CallContext] Remote stream audio tracks:', audioTracks.length);
+            audioTracks.forEach((track, i) => {
+              console.log(`[CallContext] Track ${i}: enabled=${track.enabled}, muted=${track.muted}, readyState=${track.readyState}`);
+            });
+            
             audioElement.play().then(() => {
               console.log('[CallContext] ✅ CALLER: Remote audio playing successfully in startCall');
             }).catch(e => {
-              console.log('[CallContext] CALLER: Remote audio autoplay failed in startCall:', e);
+              console.error('[CallContext] ❌ CALLER: Remote audio autoplay failed in startCall:', e);
+              console.log('[CallContext] Error name:', e.name);
+              console.log('[CallContext] Error message:', e.message);
             });
           } else {
             console.log('[CallContext] ❌ CALLER: Remote audio element not found in startCall');
@@ -3463,15 +3489,41 @@ export function CallProvider({ children }: { children: ReactNode }) {
         stopWaitingTone();
         
         // Find and setup audio element for remote stream
-        setTimeout(() => {
+        setTimeout(async () => {
           const audioElement = document.querySelector('#remoteAudio') as HTMLAudioElement;
           if (audioElement) {
+            console.log('[CallContext] 🎵 RECEIVER: Setting up remote audio element...');
             audioElement.srcObject = remoteStream;
             audioElement.volume = 1.0;
+            audioElement.muted = false;
+            
+            // Check AudioContext state (mobile may suspend it)
+            try {
+              const audioContext = new (window.AudioContext || (window as any).webkitAudioContext)();
+              console.log('[CallContext] RECEIVER: AudioContext state:', audioContext.state);
+              
+              if (audioContext.state === 'suspended') {
+                console.log('[CallContext] RECEIVER: AudioContext suspended - attempting resume...');
+                await audioContext.resume();
+                console.log('[CallContext] RECEIVER: AudioContext resumed:', audioContext.state);
+              }
+            } catch (e) {
+              console.log('[CallContext] RECEIVER: AudioContext check failed (non-critical):', e);
+            }
+            
+            // Log remote stream details
+            const audioTracks = remoteStream.getAudioTracks();
+            console.log('[CallContext] RECEIVER: Remote stream audio tracks:', audioTracks.length);
+            audioTracks.forEach((track, i) => {
+              console.log(`[CallContext] RECEIVER: Track ${i}: enabled=${track.enabled}, muted=${track.muted}, readyState=${track.readyState}`);
+            });
+            
             audioElement.play().then(() => {
               console.log('[CallContext] ✅ RECEIVER: Remote audio playing successfully');
             }).catch(e => {
-              console.log('[CallContext] RECEIVER: Remote audio autoplay failed:', e);
+              console.error('[CallContext] ❌ RECEIVER: Remote audio autoplay failed:', e);
+              console.log('[CallContext] RECEIVER: Error name:', e.name);
+              console.log('[CallContext] RECEIVER: Error message:', e.message);
             });
           } else {
             console.log('[CallContext] ❌ RECEIVER: Remote audio element not found');
@@ -3917,10 +3969,12 @@ export function CallProvider({ children }: { children: ReactNode }) {
 
     const audioTrack = activeCall.localStream.getAudioTracks()[0];
     if (audioTrack) {
-      audioTrack.enabled = !activeCall.isMuted;
+      // Toggle audio track first
+      audioTrack.enabled = !audioTrack.enabled;
+      // Then sync state with actual track state
       setActiveCall({
         ...activeCall,
-        isMuted: !activeCall.isMuted,
+        isMuted: !audioTrack.enabled,  // isMuted should be inverse of enabled
       });
     }
   };

@@ -34,14 +34,12 @@ export default function MessageAttachment({
     return `${baseUrl}${url.startsWith('/') ? url : '/' + url}`;
   };
 
-  // Fetch media with authentication and convert to blob URL
+    // Fetch media files with authentication and convert to blob URLs
   useEffect(() => {
+    let currentImageBlobUrl = '';
+    let currentVideoBlobUrl = '';
+    
     const fetchMediaBlob = async () => {
-      if (!attachmentUrl) return;
-      
-      // Only fetch for image and video types (audio uses different component)
-      if (attachmentType !== 'image' && attachmentType !== 'video') return;
-      
       try {
         const absoluteUrl = getAbsoluteUrl(attachmentUrl);
         console.log(`[MessageAttachment] Fetching ${attachmentType} with auth:`, absoluteUrl);
@@ -59,9 +57,11 @@ export default function MessageAttachment({
         const url = URL.createObjectURL(blob);
         
         if (attachmentType === 'image') {
+          currentImageBlobUrl = url;
           setImageBlobUrl(url);
           console.log('[MessageAttachment] Image blob URL created:', url);
         } else if (attachmentType === 'video') {
+          currentVideoBlobUrl = url;
           setVideoBlobUrl(url);
           console.log('[MessageAttachment] Video blob URL created:', url);
         }
@@ -74,8 +74,8 @@ export default function MessageAttachment({
     
     // Cleanup blob URLs on unmount
     return () => {
-      if (imageBlobUrl) URL.revokeObjectURL(imageBlobUrl);
-      if (videoBlobUrl) URL.revokeObjectURL(videoBlobUrl);
+      if (currentImageBlobUrl) URL.revokeObjectURL(currentImageBlobUrl);
+      if (currentVideoBlobUrl) URL.revokeObjectURL(currentVideoBlobUrl);
     };
   }, [attachmentUrl, attachmentType]);
   

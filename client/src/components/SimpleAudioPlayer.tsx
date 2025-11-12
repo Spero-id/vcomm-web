@@ -43,6 +43,8 @@ export default function SimpleAudioPlayer({ audioUrl, messageId, timestamp }: Si
 
   // Fetch audio file with authentication and convert to blob URL
   useEffect(() => {
+    let currentBlobUrl = '';
+    
     const fetchAudioBlob = async () => {
       try {
         const fullUrl = getFullUrl(audioUrl);
@@ -59,6 +61,7 @@ export default function SimpleAudioPlayer({ audioUrl, messageId, timestamp }: Si
         
         const blob = await response.blob();
         const url = URL.createObjectURL(blob);
+        currentBlobUrl = url;
         setBlobUrl(url);
         console.log('[SimpleAudioPlayer] Audio blob URL created:', url);
       } catch (error) {
@@ -72,8 +75,8 @@ export default function SimpleAudioPlayer({ audioUrl, messageId, timestamp }: Si
     
     // Cleanup blob URL on unmount
     return () => {
-      if (blobUrl) {
-        URL.revokeObjectURL(blobUrl);
+      if (currentBlobUrl) {
+        URL.revokeObjectURL(currentBlobUrl);
       }
     };
   }, [audioUrl]);
