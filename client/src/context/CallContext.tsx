@@ -3,6 +3,7 @@ import { useLocation } from 'wouter';
 import { useAuth } from '@/hooks/useAuth';
 import { apiFetch, getApiBaseUrl } from '@/lib/api-client';
 import { LocalNotifications } from '@capacitor/local-notifications';
+import BackgroundService from '@/plugins/BackgroundService';
 
 // Check if running in Capacitor
 const isCapacitor = () => {
@@ -1614,26 +1615,50 @@ export function CallProvider({ children }: { children: ReactNode }) {
       isMuted: true, // ⚠️ PREVENT EARLY MEDIA - muted until answered
     });
 
-    // 🔔 Show notification on mobile when app is in background
+    // 🔔 Show notification on mobile when app is in background/killed
     if (isCapacitor()) {
+      // STRATEGY: Auto-launch app to show incoming call screen
+      // First, bring app to foreground
+      const { App } = (window as any).Capacitor.Plugins;
+      if (App) {
+        App.minimizeApp = false; // Prevent minimize
+      }
+      
+      // Then show high-priority notification that opens app
       LocalNotifications.schedule({
         notifications: [
           {
             id: 1,
-            title: `Incoming ${message.callType} call`,
-            body: `${message.fromUserName} is calling you`,
+            title: `📞 Incoming ${message.callType} call`,
+            body: `${message.fromUserName} is calling you...`,
             sound: 'default',
+            priority: 5, // MAX priority
+            importance: 5, // MAX importance
+            vibrate: true,
             actionTypeId: 'INCOMING_CALL',
+            autoCancel: false, // Don't auto-dismiss
+            ongoing: true, // Keep notification visible
             extra: {
               callId: message.callId,
               callType: message.callType,
               fromUserId: message.fromUserId,
-              fromUserName: message.fromUserName
+              fromUserName: message.fromUserName,
+              autoLaunch: true // Flag to auto-launch app
             }
           }
         ]
       }).then(() => {
-        console.log('[CallContext] 🔔 Notification scheduled for incoming call');
+        console.log('[CallContext] 🔔 High-priority notification scheduled');
+        
+        // CRITICAL: Auto-launch app if in background
+        if (document.hidden) {
+          console.log('[CallContext] 🚀 App in background, attempting auto-launch...');
+          // Focus window to bring app to foreground
+          window.focus();
+          
+          // Navigate to chat page to show incoming call modal
+          window.location.href = '/chat';
+        }
       }).catch(err => {
         console.error('[CallContext] ❌ Notification error:', err);
       });
