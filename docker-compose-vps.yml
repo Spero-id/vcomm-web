@@ -1,0 +1,60 @@
+version: '3.8'
+
+services:
+  vcomm-app:
+    build: .
+    container_name: vcomm-messenger
+    restart: unless-stopped
+    environment:
+      - NODE_ENV=production
+      - DATABASE_URL=postgresql://vcomm_user:vcomm_password@postgres:5432/vcomm_db?sslmode=disable
+      - SESSION_SECRET=local-vcomm-secret-key-change-this
+      - HTTPS_ENABLED=true
+      - VIRTUAL_HOST=vcomm.projek.cloud
+      - LETSENCRYPT_HOST=vcomm.projek.cloud
+      - LETSENCRYPT_EMAIL=samuelbernard147@gmail.com
+    ports:
+      - "5000:5000"
+    volumes:
+      - ./certs:/app/certs:ro
+      - ./uploads:/app/uploads
+    depends_on:
+      - postgres
+      - redis
+    networks:
+      - vcomm-network
+      - proxy_net
+
+  postgres:
+    image: postgres:15-alpine
+    container_name: vcomm-postgres
+    restart: unless-stopped
+    environment:
+      - POSTGRES_DB=vcomm_db
+      - POSTGRES_USER=vcomm_user
+      - POSTGRES_PASSWORD=vcomm_password
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./postgres-config:/etc/postgresql
+    networks:
+      - vcomm-network 
+
+  redis:
+    image: redis:7-alpine
+    container_name: vcomm-redis
+    restart: unless-stopped
+    command: redis-server --appendonly yes --maxmemory 512mb --maxmemory-policy allkeys-lru
+    volumes:
+      - redis_data:/data
+    networks:
+      - vcomm-network
+
+volumes:
+  postgres_data:
+  redis_data:
+
+networks:
+  vcomm-network:
+    driver: bridge
+  proxy_net:
+    external: true
