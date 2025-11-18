@@ -128,12 +128,10 @@ export default function AudioCall() {
     tick();
     
     // Then every second
-    const interval = setInterval(tick, 1000);
+    const interval = setInterval(tick, 1000) as any as number;
     console.log("[AudioCall] 🕐 Resilient timer interval created:", interval);
-    
     // 🚀 PROTECT using centralized system
     protectInterval(interval);
-    
     // 🚀 WATCHDOG: Store interval reference (same as VideoCall)
     timerIntervalRef.current = interval;
     
@@ -189,7 +187,7 @@ export default function AudioCall() {
           console.log("[AudioCall] 🐕 WATCHDOG RECOVERY TICK:", formatted);
           setCallDuration(formatted);
           lastTickTimeRef.current = Date.now();
-        }, 1000);
+        }, 1000) as any as number;
         
         protectInterval(newInterval);
         timerIntervalRef.current = newInterval;
@@ -340,14 +338,14 @@ export default function AudioCall() {
             variant="ghost"
             size="icon"
             className={`w-16 h-16 rounded-full border-2 ${
-              activeCall.isMuted
-                ? 'bg-red-500 border-red-400 text-white'
-                : 'bg-[#333333] border-[#555555] text-[#a6c455] hover:bg-[#444444]'
+              !activeCall.isMuted
+                ? 'bg-[#333333] border-[#555555] text-[#a6c455] hover:bg-[#444444]'
+                : 'bg-red-500 border-red-400 text-white'
             }`}
             onClick={toggleMute}
             data-testid="button-mute"
           >
-            {activeCall.isMuted ? <MicOff className="h-6 w-6" /> : <Mic className="h-6 w-6" />}
+            {!activeCall.isMuted ? <Mic className="h-6 w-6" /> : <MicOff className="h-6 w-6" />}
           </Button>
           
           {/* End Call */}
