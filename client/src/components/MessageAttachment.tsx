@@ -3,6 +3,8 @@ import { File, FileText, Image, Music, Video, Download, Play, Pause, Volume2, Vo
 import { Button } from '@/components/ui/button';
 import AudioPlayerInline from '@/components/AudioPlayerInline';
 import { getApiBaseUrl, apiFetch } from '@/lib/api-client';
+import { Capacitor } from '@capacitor/core';
+import { CapacitorHttp, HttpResponse } from '@capacitor/core';
 
 interface MessageAttachmentProps {
   attachmentType: string;
@@ -50,63 +52,64 @@ export default function MessageAttachment({
       
       try {
         const absoluteUrl = getAbsoluteUrl(attachmentUrl);
-        console.log(`[MessageAttachment] 🔄 Fetching ${attachmentType} with auth:`, absoluteUrl);
+        console.log(`[MessageAttachment] 🔄 Loading ${attachmentType}:`, absoluteUrl);
+        console.log(`[MessageAttachment] Platform:`, Capacitor.getPlatform());
         
-        const response = await apiFetch(absoluteUrl, {
-          method: 'GET',
-        });
-        
-        if (!response.ok) {
-          console.error(`[MessageAttachment] ❌ Failed to fetch ${attachmentType}:`, response.status, response.statusText);
+        // On mobile (Capacitor), use native HTTP which bypasses WebView CORS/auth issues
+        if (Capacitor.isNativePlatform()) {
+          console.log('[MessageAttachment] Using Capacitor HTTP (native)');
           
-          // Log response body for debugging
-          const responseText = await response.text();
-          console.error(`[MessageAttachment] Response body:`, responseText.substring(0, 200));
+          // Get session token from localStorage
+          const sessionToken = localStorage.getItem('sessionToken');
           
-          // If 401, session might be expired - try direct URL as last resort
-          if (response.status === 401) {
-            console.warn(`[MessageAttachment] ⚠️ Authentication failed - session may be expired. Using direct URL.`);
+          const options: any = {
+            url: absoluteUrl,
+            method: 'GET',
+            headers: sessionToken ? {
+              'X-Session-Token': sessionToken
+            } : undefined
+          };
+          
+          console.log('[MessageAttachment] Native HTTP request:', options);
+          
+          const response: HttpResponse = await CapacitorHttp.get(options);
+          console.log('[MessageAttachment] Native HTTP response status:', response.status);
+          
+          if (response.status === 200 && response.data) {
+            // response.data on native is base64 encoded string
+            const base64Data = typeof response.data === 'string' ? response.data : btoa(response.data);
+            const contentType = response.headers['Content-Type'] || response.headers['content-type'] || 'image/jpeg';
+            const dataUrl = `data:${contentType};base64,${base64Data}`;
+            
+            console.log(`[MessageAttachment] ✅ Native data URL created for ${attachmentType}, length:`, dataUrl.length);
+            
+            if (attachmentType === 'image') {
+              currentImageBlobUrl = dataUrl;
+              setImageBlobUrl(dataUrl);
+            } else if (attachmentType === 'video') {
+              currentVideoBlobUrl = dataUrl;
+              setVideoBlobUrl(dataUrl);
+            }
+          } else {
+            console.error('[MessageAttachment] ❌ Native HTTP failed:', response.status);
+            // Fallback to direct URL
+            if (attachmentType === 'image') {
+              setImageBlobUrl(absoluteUrl);
+            } else if (attachmentType === 'video') {
+              setVideoBlobUrl(absoluteUrl);
+            }
           }
-          
-          // Try direct URL as fallback
+        } else {
+          // On web, use direct URL (server will handle session cookie auth)
+          console.log('[MessageAttachment] Using direct URL (web)');
           if (attachmentType === 'image') {
             setImageBlobUrl(absoluteUrl);
           } else if (attachmentType === 'video') {
             setVideoBlobUrl(absoluteUrl);
           }
-          return;
         }
-        
-        const blob = await response.blob();
-        console.log(`[MessageAttachment] Blob created, size: ${blob.size}, type: ${blob.type}`);
-        
-        // Convert to base64 data URL for better Capacitor compatibility
-        const reader = new FileReader();
-        reader.onloadend = () => {
-          const dataUrl = reader.result as string;
-          console.log(`[MessageAttachment] ✅ Data URL created for ${attachmentType}, length:`, dataUrl.length);
-          
-          if (attachmentType === 'image') {
-            currentImageBlobUrl = dataUrl;
-            setImageBlobUrl(dataUrl);
-          } else if (attachmentType === 'video') {
-            currentVideoBlobUrl = dataUrl;
-            setVideoBlobUrl(dataUrl);
-          }
-        };
-        reader.onerror = (error) => {
-          console.error(`[MessageAttachment] ❌ FileReader error:`, error);
-          // Fallback to direct URL
-          const url = getAbsoluteUrl(attachmentUrl);
-          if (attachmentType === 'image') {
-            setImageBlobUrl(url);
-          } else if (attachmentType === 'video') {
-            setVideoBlobUrl(url);
-          }
-        };
-        reader.readAsDataURL(blob);
       } catch (error) {
-        console.error(`[MessageAttachment] ❌ Error fetching ${attachmentType}:`, error);
+        console.error(`[MessageAttachment] ❌ Error loading ${attachmentType}:`, error);
         // Fallback to direct URL
         const absoluteUrl = getAbsoluteUrl(attachmentUrl);
         if (attachmentType === 'image') {

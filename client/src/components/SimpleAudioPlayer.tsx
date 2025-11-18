@@ -1,6 +1,8 @@
 import { useState, useRef, useEffect } from 'react';
 import { Play, Pause, Volume2 } from 'lucide-react';
 import { getApiBaseUrl, apiFetch } from '@/lib/api-client';
+import { Capacitor } from '@capacitor/core';
+import { CapacitorHttp, HttpResponse } from '@capacitor/core';
 
 interface SimpleAudioPlayerProps {
   audioUrl: string;
@@ -48,36 +50,42 @@ export default function SimpleAudioPlayer({ audioUrl, messageId, timestamp }: Si
     const fetchAudioBlob = async () => {
       try {
         const fullUrl = getFullUrl(audioUrl);
-        console.log('[SimpleAudioPlayer] 🔄 Fetching audio with auth:', fullUrl);
+        console.log('[SimpleAudioPlayer] 🔄 Loading audio:', fullUrl);
+        console.log('[SimpleAudioPlayer] Platform:', Capacitor.getPlatform());
         
-        const response = await apiFetch(fullUrl, {
-          method: 'GET',
-        });
-        
-        if (!response.ok) {
-          console.error('[SimpleAudioPlayer] ❌ Failed to fetch audio:', response.status, response.statusText);
-          // Fallback to direct URL
+        // On mobile (Capacitor), use native HTTP
+        if (Capacitor.isNativePlatform()) {
+          console.log('[SimpleAudioPlayer] Using Capacitor HTTP (native)');
+          
+          const sessionToken = localStorage.getItem('sessionToken');
+          const options: any = {
+            url: fullUrl,
+            method: 'GET',
+            headers: sessionToken ? {
+              'X-Session-Token': sessionToken
+            } : undefined
+          };
+          
+          const response: HttpResponse = await CapacitorHttp.get(options);
+          console.log('[SimpleAudioPlayer] Native HTTP response status:', response.status);
+          
+          if (response.status === 200 && response.data) {
+            const base64Data = typeof response.data === 'string' ? response.data : btoa(response.data);
+            const contentType = response.headers['Content-Type'] || response.headers['content-type'] || 'audio/mpeg';
+            const dataUrl = `data:${contentType};base64,${base64Data}`;
+            console.log('[SimpleAudioPlayer] ✅ Native data URL created, length:', dataUrl.length);
+            setBlobUrl(dataUrl);
+          } else {
+            console.error('[SimpleAudioPlayer] ❌ Native HTTP failed:', response.status);
+            setBlobUrl(fullUrl);
+          }
+        } else {
+          // On web, use direct URL
+          console.log('[SimpleAudioPlayer] Using direct URL (web)');
           setBlobUrl(fullUrl);
-          return;
         }
-        
-        const blob = await response.blob();
-        console.log('[SimpleAudioPlayer] Blob received, size:', blob.size, 'type:', blob.type);
-        
-        // Convert to base64 data URL for better Capacitor compatibility
-        const reader = new FileReader();
-        reader.onloadend = () => {
-          const dataUrl = reader.result as string;
-          console.log('[SimpleAudioPlayer] ✅ Data URL created, length:', dataUrl.length);
-          setBlobUrl(dataUrl);
-        };
-        reader.onerror = (error) => {
-          console.error('[SimpleAudioPlayer] ❌ FileReader error:', error);
-          setBlobUrl(getFullUrl(audioUrl));
-        };
-        reader.readAsDataURL(blob);
       } catch (error) {
-        console.error('[SimpleAudioPlayer] ❌ Error fetching audio:', error);
+        console.error('[SimpleAudioPlayer] ❌ Error loading audio:', error);
         // Fallback to direct URL
         const fullUrl = getFullUrl(audioUrl);
         setBlobUrl(fullUrl);

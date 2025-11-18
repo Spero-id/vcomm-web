@@ -1,6 +1,8 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Play, Pause, Volume2, MoreVertical } from 'lucide-react';
 import { getApiBaseUrl, apiFetch } from '@/lib/api-client';
+import { Capacitor } from '@capacitor/core';
+import { CapacitorHttp, HttpResponse } from '@capacitor/core';
 
 // Mengganti tampilan pesan suara dengan sesuatu yang sama persis seperti screenshot
 // yang menggunakan warna hijau militer dan label UNCLASSIFIED
@@ -38,44 +40,48 @@ const AudioPlayerInline: React.FC<AudioPlayerInlineProps> = ({
     const fetchAudioBlob = async () => {
       try {
         const absoluteUrl = getAbsoluteUrl(src);
-        console.log('[AudioPlayerInline] 🔄 Fetching audio with auth:', absoluteUrl);
+        console.log('[AudioPlayerInline] 🔄 Loading audio:', absoluteUrl);
+        console.log('[AudioPlayerInline] Platform:', Capacitor.getPlatform());
         
-        const response = await apiFetch(absoluteUrl, {
-          method: 'GET',
-        });
-        
-        if (!response.ok) {
-          console.error('[AudioPlayerInline] ❌ Failed to fetch audio:', response.status, response.statusText);
-          // Fallback to direct URL
+        // On mobile (Capacitor), use native HTTP
+        if (Capacitor.isNativePlatform()) {
+          console.log('[AudioPlayerInline] Using Capacitor HTTP (native)');
+          
+          const sessionToken = localStorage.getItem('sessionToken');
+          const options: any = {
+            url: absoluteUrl,
+            method: 'GET',
+            headers: sessionToken ? {
+              'X-Session-Token': sessionToken
+            } : undefined
+          };
+          
+          const response: HttpResponse = await CapacitorHttp.get(options);
+          console.log('[AudioPlayerInline] Native HTTP response status:', response.status);
+          
+          if (response.status === 200 && response.data) {
+            const base64Data = typeof response.data === 'string' ? response.data : btoa(response.data);
+            const contentType = response.headers['Content-Type'] || response.headers['content-type'] || 'audio/mpeg';
+            const dataUrl = `data:${contentType};base64,${base64Data}`;
+            console.log(`[AudioPlayerInline] ✅ Native data URL created, length:`, dataUrl.length);
+            setAudioBlobUrl(dataUrl);
+          } else {
+            console.error('[AudioPlayerInline] ❌ Native HTTP failed:', response.status);
+            setAudioBlobUrl(absoluteUrl);
+          }
+        } else {
+          // On web, use direct URL
+          console.log('[AudioPlayerInline] Using direct URL (web)');
           setAudioBlobUrl(absoluteUrl);
-          return;
         }
-        
-        const blob = await response.blob();
-        console.log(`[AudioPlayerInline] Blob created, size: ${blob.size}, type: ${blob.type}`);
-        
-        // Convert to base64 data URL for better Capacitor compatibility
-        const reader = new FileReader();
-        reader.onloadend = () => {
-          const dataUrl = reader.result as string;
-          console.log(`[AudioPlayerInline] ✅ Data URL created, length:`, dataUrl.length);
-          setAudioBlobUrl(dataUrl);
-        };
-        reader.onerror = (error) => {
-          console.error(`[AudioPlayerInline] ❌ FileReader error:`, error);
-          setAudioBlobUrl(getAbsoluteUrl(src));
-        };
-        reader.readAsDataURL(blob);
       } catch (error) {
-        console.error('[AudioPlayerInline] ❌ Error fetching audio:', error);
-        // Fallback to direct URL
+        console.error('[AudioPlayerInline] ❌ Error loading audio:', error);
         setAudioBlobUrl(getAbsoluteUrl(src));
       }
     };
     
     fetchAudioBlob();
     
-    // No cleanup needed for data URLs
     return () => {};
   }, [src]);
 

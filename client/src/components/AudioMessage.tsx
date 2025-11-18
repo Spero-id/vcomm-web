@@ -1,6 +1,8 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Play, Pause, MoreVertical } from 'lucide-react';
 import { getApiBaseUrl, apiFetch } from '@/lib/api-client';
+import { Capacitor } from '@capacitor/core';
+import { CapacitorHttp, HttpResponse } from '@capacitor/core';
 
 interface AudioMessageProps {
   src: string;
@@ -29,44 +31,48 @@ const AudioMessage: React.FC<AudioMessageProps> = ({ src, filename, timestamp })
     const fetchAudioBlob = async () => {
       try {
         const absoluteUrl = getAbsoluteUrl(src);
-        console.log('[AudioMessage] 🔄 Fetching audio with auth:', absoluteUrl);
+        console.log('[AudioMessage] 🔄 Loading audio:', absoluteUrl);
+        console.log('[AudioMessage] Platform:', Capacitor.getPlatform());
         
-        const response = await apiFetch(absoluteUrl, {
-          method: 'GET',
-        });
-        
-        if (!response.ok) {
-          console.error('[AudioMessage] ❌ Failed to fetch audio:', response.status, response.statusText);
-          // Fallback to direct URL
+        // On mobile (Capacitor), use native HTTP
+        if (Capacitor.isNativePlatform()) {
+          console.log('[AudioMessage] Using Capacitor HTTP (native)');
+          
+          const sessionToken = localStorage.getItem('sessionToken');
+          const options: any = {
+            url: absoluteUrl,
+            method: 'GET',
+            headers: sessionToken ? {
+              'X-Session-Token': sessionToken
+            } : undefined
+          };
+          
+          const response: HttpResponse = await CapacitorHttp.get(options);
+          console.log('[AudioMessage] Native HTTP response status:', response.status);
+          
+          if (response.status === 200 && response.data) {
+            const base64Data = typeof response.data === 'string' ? response.data : btoa(response.data);
+            const contentType = response.headers['Content-Type'] || response.headers['content-type'] || 'audio/mpeg';
+            const dataUrl = `data:${contentType};base64,${base64Data}`;
+            console.log('[AudioMessage] ✅ Native data URL created, length:', dataUrl.length);
+            setAudioBlobUrl(dataUrl);
+          } else {
+            console.error('[AudioMessage] ❌ Native HTTP failed:', response.status);
+            setAudioBlobUrl(absoluteUrl);
+          }
+        } else {
+          // On web, use direct URL
+          console.log('[AudioMessage] Using direct URL (web)');
           setAudioBlobUrl(absoluteUrl);
-          return;
         }
-        
-        const blob = await response.blob();
-        console.log(`[AudioMessage] Blob created, size: ${blob.size}, type: ${blob.type}`);
-        
-        // Convert to base64 data URL for better Capacitor compatibility
-        const reader = new FileReader();
-        reader.onloadend = () => {
-          const dataUrl = reader.result as string;
-          console.log(`[AudioMessage] ✅ Data URL created, length:`, dataUrl.length);
-          setAudioBlobUrl(dataUrl);
-        };
-        reader.onerror = (error) => {
-          console.error(`[AudioMessage] ❌ FileReader error:`, error);
-          setAudioBlobUrl(getAbsoluteUrl(src));
-        };
-        reader.readAsDataURL(blob);
       } catch (error) {
-        console.error('[AudioMessage] ❌ Error fetching audio:', error);
-        // Fallback to direct URL
+        console.error('[AudioMessage] ❌ Error loading audio:', error);
         setAudioBlobUrl(getAbsoluteUrl(src));
       }
     };
     
     fetchAudioBlob();
     
-    // No cleanup needed for data URLs
     return () => {};
   }, [src]);
   
