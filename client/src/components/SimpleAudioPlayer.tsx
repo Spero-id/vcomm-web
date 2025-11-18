@@ -1,6 +1,8 @@
 import { useState, useRef, useEffect } from 'react';
 import { Play, Pause, Volume2 } from 'lucide-react';
-import { getApiBaseUrl } from '@/lib/api-client';
+import { getApiBaseUrl, apiFetch } from '@/lib/api-client';
+import { Capacitor } from '@capacitor/core';
+import { CapacitorHttp, HttpResponse } from '@capacitor/core';
 
 interface SimpleAudioPlayerProps {
   audioUrl: string;
