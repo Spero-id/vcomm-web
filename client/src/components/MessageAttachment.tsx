@@ -36,10 +36,12 @@ export default function MessageAttachment({
 
     // Fetch media files with authentication and convert to blob URLs
   useEffect(() => {
+    console.log('[MessageAttachment] useEffect triggered, type:', attachmentType, 'url:', attachmentUrl);
     let currentImageBlobUrl = '';
     let currentVideoBlobUrl = '';
     
     const fetchMediaBlob = async () => {
+      console.log('[MessageAttachment] fetchMediaBlob called, type:', attachmentType);
       // Only fetch blob for image and video types
       if (attachmentType !== 'image' && attachmentType !== 'video') {
         console.log(`[MessageAttachment] Skipping blob fetch for ${attachmentType}`);
@@ -66,17 +68,33 @@ export default function MessageAttachment({
         }
         
         const blob = await response.blob();
-        const url = URL.createObjectURL(blob);
+        console.log(`[MessageAttachment] Blob created, size: ${blob.size}, type: ${blob.type}`);
         
-        if (attachmentType === 'image') {
-          currentImageBlobUrl = url;
-          setImageBlobUrl(url);
-          console.log('[MessageAttachment] ✅ Image blob URL created:', url);
-        } else if (attachmentType === 'video') {
-          currentVideoBlobUrl = url;
-          setVideoBlobUrl(url);
-          console.log('[MessageAttachment] ✅ Video blob URL created:', url);
-        }
+        // Convert to base64 data URL for better Capacitor compatibility
+        const reader = new FileReader();
+        reader.onloadend = () => {
+          const dataUrl = reader.result as string;
+          console.log(`[MessageAttachment] ✅ Data URL created for ${attachmentType}, length:`, dataUrl.length);
+          
+          if (attachmentType === 'image') {
+            currentImageBlobUrl = dataUrl;
+            setImageBlobUrl(dataUrl);
+          } else if (attachmentType === 'video') {
+            currentVideoBlobUrl = dataUrl;
+            setVideoBlobUrl(dataUrl);
+          }
+        };
+        reader.onerror = (error) => {
+          console.error(`[MessageAttachment] ❌ FileReader error:`, error);
+          // Fallback to direct URL
+          const url = getAbsoluteUrl(attachmentUrl);
+          if (attachmentType === 'image') {
+            setImageBlobUrl(url);
+          } else if (attachmentType === 'video') {
+            setVideoBlobUrl(url);
+          }
+        };
+        reader.readAsDataURL(blob);
       } catch (error) {
         console.error(`[MessageAttachment] ❌ Error fetching ${attachmentType}:`, error);
         // Fallback to direct URL

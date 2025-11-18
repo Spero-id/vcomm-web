@@ -35,8 +35,6 @@ const AudioPlayerInline: React.FC<AudioPlayerInlineProps> = ({
 
   // Fetch audio file with authentication and convert to blob URL
   useEffect(() => {
-    let currentAudioBlobUrl = '';
-    
     const fetchAudioBlob = async () => {
       try {
         const absoluteUrl = getAbsoluteUrl(src);
@@ -54,10 +52,20 @@ const AudioPlayerInline: React.FC<AudioPlayerInlineProps> = ({
         }
         
         const blob = await response.blob();
-        const url = URL.createObjectURL(blob);
-        currentAudioBlobUrl = url;
-        setAudioBlobUrl(url);
-        console.log('[AudioPlayerInline] ✅ Audio blob URL created:', url);
+        console.log(`[AudioPlayerInline] Blob created, size: ${blob.size}, type: ${blob.type}`);
+        
+        // Convert to base64 data URL for better Capacitor compatibility
+        const reader = new FileReader();
+        reader.onloadend = () => {
+          const dataUrl = reader.result as string;
+          console.log(`[AudioPlayerInline] ✅ Data URL created, length:`, dataUrl.length);
+          setAudioBlobUrl(dataUrl);
+        };
+        reader.onerror = (error) => {
+          console.error(`[AudioPlayerInline] ❌ FileReader error:`, error);
+          setAudioBlobUrl(getAbsoluteUrl(src));
+        };
+        reader.readAsDataURL(blob);
       } catch (error) {
         console.error('[AudioPlayerInline] ❌ Error fetching audio:', error);
         // Fallback to direct URL
@@ -67,12 +75,8 @@ const AudioPlayerInline: React.FC<AudioPlayerInlineProps> = ({
     
     fetchAudioBlob();
     
-    // Cleanup blob URL on unmount
-    return () => {
-      if (currentAudioBlobUrl) {
-        URL.revokeObjectURL(currentAudioBlobUrl);
-      }
-    };
+    // No cleanup needed for data URLs
+    return () => {};
   }, [src]);
 
   useEffect(() => {

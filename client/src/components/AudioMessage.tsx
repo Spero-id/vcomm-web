@@ -26,8 +26,6 @@ const AudioMessage: React.FC<AudioMessageProps> = ({ src, filename, timestamp })
   
   // Fetch audio file with authentication and convert to blob URL
   useEffect(() => {
-    let currentAudioBlobUrl = '';
-    
     const fetchAudioBlob = async () => {
       try {
         const absoluteUrl = getAbsoluteUrl(src);
@@ -39,28 +37,37 @@ const AudioMessage: React.FC<AudioMessageProps> = ({ src, filename, timestamp })
         
         if (!response.ok) {
           console.error('[AudioMessage] ❌ Failed to fetch audio:', response.status, response.statusText);
+          // Fallback to direct URL
           setAudioBlobUrl(absoluteUrl);
           return;
         }
         
         const blob = await response.blob();
-        const url = URL.createObjectURL(blob);
-        currentAudioBlobUrl = url;
-        setAudioBlobUrl(url);
-        console.log('[AudioMessage] ✅ Audio blob URL created:', url);
+        console.log(`[AudioMessage] Blob created, size: ${blob.size}, type: ${blob.type}`);
+        
+        // Convert to base64 data URL for better Capacitor compatibility
+        const reader = new FileReader();
+        reader.onloadend = () => {
+          const dataUrl = reader.result as string;
+          console.log(`[AudioMessage] ✅ Data URL created, length:`, dataUrl.length);
+          setAudioBlobUrl(dataUrl);
+        };
+        reader.onerror = (error) => {
+          console.error(`[AudioMessage] ❌ FileReader error:`, error);
+          setAudioBlobUrl(getAbsoluteUrl(src));
+        };
+        reader.readAsDataURL(blob);
       } catch (error) {
         console.error('[AudioMessage] ❌ Error fetching audio:', error);
+        // Fallback to direct URL
         setAudioBlobUrl(getAbsoluteUrl(src));
       }
     };
     
     fetchAudioBlob();
     
-    return () => {
-      if (currentAudioBlobUrl) {
-        URL.revokeObjectURL(currentAudioBlobUrl);
-      }
-    };
+    // No cleanup needed for data URLs
+    return () => {};
   }, [src]);
   
   // Format waktu audio (mm:ss)

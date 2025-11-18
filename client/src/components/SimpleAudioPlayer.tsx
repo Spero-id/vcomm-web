@@ -41,44 +41,58 @@ export default function SimpleAudioPlayer({ audioUrl, messageId, timestamp }: Si
     return fullUrl;
   };
 
-  // Fetch audio file with authentication and convert to blob URL
+  // Fetch audio file with authentication and convert to data URL
   useEffect(() => {
-    let currentBlobUrl = '';
+    console.log('[SimpleAudioPlayer] useEffect triggered with audioUrl:', audioUrl);
     
     const fetchAudioBlob = async () => {
       try {
         const fullUrl = getFullUrl(audioUrl);
-        console.log('[SimpleAudioPlayer] Fetching audio with auth:', fullUrl);
+        console.log('[SimpleAudioPlayer] 🔄 Fetching audio with auth:', fullUrl);
         
         const response = await apiFetch(fullUrl, {
           method: 'GET',
         });
         
         if (!response.ok) {
-          console.error('[SimpleAudioPlayer] Failed to fetch audio:', response.status);
+          console.error('[SimpleAudioPlayer] ❌ Failed to fetch audio:', response.status, response.statusText);
+          // Fallback to direct URL
+          setBlobUrl(fullUrl);
           return;
         }
         
         const blob = await response.blob();
-        const url = URL.createObjectURL(blob);
-        currentBlobUrl = url;
-        setBlobUrl(url);
-        console.log('[SimpleAudioPlayer] Audio blob URL created:', url);
+        console.log('[SimpleAudioPlayer] Blob received, size:', blob.size, 'type:', blob.type);
+        
+        // Convert to base64 data URL for better Capacitor compatibility
+        const reader = new FileReader();
+        reader.onloadend = () => {
+          const dataUrl = reader.result as string;
+          console.log('[SimpleAudioPlayer] ✅ Data URL created, length:', dataUrl.length);
+          setBlobUrl(dataUrl);
+        };
+        reader.onerror = (error) => {
+          console.error('[SimpleAudioPlayer] ❌ FileReader error:', error);
+          setBlobUrl(getFullUrl(audioUrl));
+        };
+        reader.readAsDataURL(blob);
       } catch (error) {
-        console.error('[SimpleAudioPlayer] Error fetching audio:', error);
+        console.error('[SimpleAudioPlayer] ❌ Error fetching audio:', error);
+        // Fallback to direct URL
+        const fullUrl = getFullUrl(audioUrl);
+        setBlobUrl(fullUrl);
       }
     };
     
     if (audioUrl) {
+      console.log('[SimpleAudioPlayer] Starting fetch for:', audioUrl);
       fetchAudioBlob();
+    } else {
+      console.warn('[SimpleAudioPlayer] ⚠️ No audioUrl provided');
     }
     
-    // Cleanup blob URL on unmount
-    return () => {
-      if (currentBlobUrl) {
-        URL.revokeObjectURL(currentBlobUrl);
-      }
-    };
+    // No cleanup needed for data URLs
+    return () => {};
   }, [audioUrl]);
 
   // Format time dari seconds ke mm:ss

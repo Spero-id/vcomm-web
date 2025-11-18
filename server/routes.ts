@@ -92,8 +92,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
   
-  // Serve static uploads
-  app.use('/uploads', isAuthenticated, express.static(path.join(process.cwd(), 'uploads')));
+  // Serve static uploads with proper authentication
+  app.get('/uploads/:filename', isAuthenticated, (req: Request, res: Response) => {
+    const filename = req.params.filename;
+    const filepath = path.join(process.cwd(), 'uploads', filename);
+    
+    // Check if file exists
+    if (!require('fs').existsSync(filepath)) {
+      return res.status(404).send('File not found');
+    }
+    
+    // Send file
+    res.sendFile(filepath);
+  });
   
   // Upload file attachment
   app.post('/api/attachments/upload', isAuthenticated, upload.single('file'), handleUploadError, compressUploadedMedia, async (req: any, res: Response) => {
