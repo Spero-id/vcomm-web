@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Play, Pause, Volume2, MoreVertical } from 'lucide-react';
-import { getApiBaseUrl } from '@/lib/api-client';
+import { getApiBaseUrl, apiFetch } from '@/lib/api-client';
 
 // Mengganti tampilan pesan suara dengan sesuatu yang sama persis seperti screenshot
 // yang menggunakan warna hijau militer dan label UNCLASSIFIED
@@ -20,6 +20,7 @@ const AudioPlayerInline: React.FC<AudioPlayerInlineProps> = ({
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
+  const [audioBlobUrl, setAudioBlobUrl] = useState<string>('');
   const audioRef = useRef<HTMLAudioElement>(null);
 
   // Helper function to convert relative URL to absolute URL for mobile
@@ -32,7 +33,47 @@ const AudioPlayerInline: React.FC<AudioPlayerInlineProps> = ({
     return `${baseUrl}${url.startsWith('/') ? url : '/' + url}`;
   };
 
-  const absoluteSrc = getAbsoluteUrl(src);
+  // Fetch audio file with authentication and convert to blob URL
+  useEffect(() => {
+    let currentAudioBlobUrl = '';
+    
+    const fetchAudioBlob = async () => {
+      try {
+        const absoluteUrl = getAbsoluteUrl(src);
+        console.log('[AudioPlayerInline] 🔄 Fetching audio with auth:', absoluteUrl);
+        
+        const response = await apiFetch(absoluteUrl, {
+          method: 'GET',
+        });
+        
+        if (!response.ok) {
+          console.error('[AudioPlayerInline] ❌ Failed to fetch audio:', response.status, response.statusText);
+          // Fallback to direct URL
+          setAudioBlobUrl(absoluteUrl);
+          return;
+        }
+        
+        const blob = await response.blob();
+        const url = URL.createObjectURL(blob);
+        currentAudioBlobUrl = url;
+        setAudioBlobUrl(url);
+        console.log('[AudioPlayerInline] ✅ Audio blob URL created:', url);
+      } catch (error) {
+        console.error('[AudioPlayerInline] ❌ Error fetching audio:', error);
+        // Fallback to direct URL
+        setAudioBlobUrl(getAbsoluteUrl(src));
+      }
+    };
+    
+    fetchAudioBlob();
+    
+    // Cleanup blob URL on unmount
+    return () => {
+      if (currentAudioBlobUrl) {
+        URL.revokeObjectURL(currentAudioBlobUrl);
+      }
+    };
+  }, [src]);
 
   useEffect(() => {
     const audio = audioRef.current;
@@ -47,13 +88,13 @@ const AudioPlayerInline: React.FC<AudioPlayerInlineProps> = ({
     audio.addEventListener('ended', handleEnded);
 
     // Log untuk debugging
-    console.log('[AudioPlayerInline] Audio source:', absoluteSrc);
+    console.log('[AudioPlayerInline] Audio blob source:', audioBlobUrl);
     audio.addEventListener('error', (e) => {
-      console.error('[AudioPlayerInline] Audio load error:', e);
-      console.error('[AudioPlayerInline] Audio src:', absoluteSrc);
+      console.error('[AudioPlayerInline] ❌ Audio load error:', e);
+      console.error('[AudioPlayerInline] Audio blob src:', audioBlobUrl);
     });
     audio.addEventListener('loadeddata', () => {
-      console.log('[AudioPlayerInline] Audio loaded successfully');
+      console.log('[AudioPlayerInline] ✅ Audio loaded successfully');
     });
 
     return () => {
@@ -61,7 +102,7 @@ const AudioPlayerInline: React.FC<AudioPlayerInlineProps> = ({
       audio.removeEventListener('loadedmetadata', updateDuration);
       audio.removeEventListener('ended', handleEnded);
     };
-  }, [absoluteSrc]);
+  }, [audioBlobUrl]);
 
   const togglePlayPause = async () => {
     const audio = audioRef.current;
@@ -99,7 +140,7 @@ const AudioPlayerInline: React.FC<AudioPlayerInlineProps> = ({
   return (
     <div className="w-full max-w-[90%]">
       {/* Hidden audio element */}
-      <audio ref={audioRef} src={absoluteSrc} preload="metadata" />
+      <audio ref={audioRef} src={audioBlobUrl} preload="metadata" />
       
       {/* Header Pesan Suara - dengan warna hijau militer */}
       <div className="flex items-center justify-between bg-[#47573a] rounded-t-md px-3 py-2">

@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Play, Pause, MoreVertical } from 'lucide-react';
+import { getApiBaseUrl, apiFetch } from '@/lib/api-client';
 
 interface AudioMessageProps {
   src: string;
@@ -12,6 +13,55 @@ const AudioMessage: React.FC<AudioMessageProps> = ({ src, filename, timestamp })
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
+  const [audioBlobUrl, setAudioBlobUrl] = useState<string>('');
+  
+  // Helper function to convert relative URL to absolute URL
+  const getAbsoluteUrl = (url: string): string => {
+    if (url.startsWith('http://') || url.startsWith('https://')) {
+      return url;
+    }
+    const baseUrl = getApiBaseUrl();
+    return `${baseUrl}${url.startsWith('/') ? url : '/' + url}`;
+  };
+  
+  // Fetch audio file with authentication and convert to blob URL
+  useEffect(() => {
+    let currentAudioBlobUrl = '';
+    
+    const fetchAudioBlob = async () => {
+      try {
+        const absoluteUrl = getAbsoluteUrl(src);
+        console.log('[AudioMessage] 🔄 Fetching audio with auth:', absoluteUrl);
+        
+        const response = await apiFetch(absoluteUrl, {
+          method: 'GET',
+        });
+        
+        if (!response.ok) {
+          console.error('[AudioMessage] ❌ Failed to fetch audio:', response.status, response.statusText);
+          setAudioBlobUrl(absoluteUrl);
+          return;
+        }
+        
+        const blob = await response.blob();
+        const url = URL.createObjectURL(blob);
+        currentAudioBlobUrl = url;
+        setAudioBlobUrl(url);
+        console.log('[AudioMessage] ✅ Audio blob URL created:', url);
+      } catch (error) {
+        console.error('[AudioMessage] ❌ Error fetching audio:', error);
+        setAudioBlobUrl(getAbsoluteUrl(src));
+      }
+    };
+    
+    fetchAudioBlob();
+    
+    return () => {
+      if (currentAudioBlobUrl) {
+        URL.revokeObjectURL(currentAudioBlobUrl);
+      }
+    };
+  }, [src]);
   
   // Format waktu audio (mm:ss)
   const formatAudioTime = (time: number) => {
@@ -25,9 +75,6 @@ const AudioMessage: React.FC<AudioMessageProps> = ({ src, filename, timestamp })
     if (duration <= 0) return "0:00";
     return formatAudioTime(duration);
   };
-  
-  // URL untuk audio
-  const audioUrl = src.startsWith('http') ? src : window.location.origin + src;
   
   // Toggle play/pause
   const togglePlayPause = (e: React.MouseEvent) => {
@@ -88,7 +135,7 @@ const AudioMessage: React.FC<AudioMessageProps> = ({ src, filename, timestamp })
       {/* Hidden audio element */}
       <audio
         ref={audioRef}
-        src={audioUrl}
+        src={audioBlobUrl}
         onTimeUpdate={handleTimeUpdate}
         onLoadedMetadata={handleLoadedMetadata}
         onEnded={handleEnded}

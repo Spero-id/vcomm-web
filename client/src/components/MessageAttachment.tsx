@@ -40,16 +40,28 @@ export default function MessageAttachment({
     let currentVideoBlobUrl = '';
     
     const fetchMediaBlob = async () => {
+      // Only fetch blob for image and video types
+      if (attachmentType !== 'image' && attachmentType !== 'video') {
+        console.log(`[MessageAttachment] Skipping blob fetch for ${attachmentType}`);
+        return;
+      }
+      
       try {
         const absoluteUrl = getAbsoluteUrl(attachmentUrl);
-        console.log(`[MessageAttachment] Fetching ${attachmentType} with auth:`, absoluteUrl);
+        console.log(`[MessageAttachment] 🔄 Fetching ${attachmentType} with auth:`, absoluteUrl);
         
         const response = await apiFetch(absoluteUrl, {
           method: 'GET',
         });
         
         if (!response.ok) {
-          console.error(`[MessageAttachment] Failed to fetch ${attachmentType}:`, response.status);
+          console.error(`[MessageAttachment] ❌ Failed to fetch ${attachmentType}:`, response.status, response.statusText);
+          // Try direct URL as fallback
+          if (attachmentType === 'image') {
+            setImageBlobUrl(absoluteUrl);
+          } else if (attachmentType === 'video') {
+            setVideoBlobUrl(absoluteUrl);
+          }
           return;
         }
         
@@ -59,14 +71,21 @@ export default function MessageAttachment({
         if (attachmentType === 'image') {
           currentImageBlobUrl = url;
           setImageBlobUrl(url);
-          console.log('[MessageAttachment] Image blob URL created:', url);
+          console.log('[MessageAttachment] ✅ Image blob URL created:', url);
         } else if (attachmentType === 'video') {
           currentVideoBlobUrl = url;
           setVideoBlobUrl(url);
-          console.log('[MessageAttachment] Video blob URL created:', url);
+          console.log('[MessageAttachment] ✅ Video blob URL created:', url);
         }
       } catch (error) {
-        console.error(`[MessageAttachment] Error fetching ${attachmentType}:`, error);
+        console.error(`[MessageAttachment] ❌ Error fetching ${attachmentType}:`, error);
+        // Fallback to direct URL
+        const absoluteUrl = getAbsoluteUrl(attachmentUrl);
+        if (attachmentType === 'image') {
+          setImageBlobUrl(absoluteUrl);
+        } else if (attachmentType === 'video') {
+          setVideoBlobUrl(absoluteUrl);
+        }
       }
     };
     
@@ -169,23 +188,33 @@ export default function MessageAttachment({
               minWidth: '200px'
             }}
           >
-            <img 
-              src={imageBlobUrl || absoluteUrl} 
-              alt={attachmentName} 
-              className="rounded-md object-contain cursor-pointer hover:opacity-80 transition-opacity"
-              style={{
-                width: '100%',
-                height: 'auto',
-                maxHeight: '180px',
-                display: 'block',
-                boxSizing: 'border-box'
-              }}
-              onClick={() => onImageClick?.(imageBlobUrl || attachmentUrl)} 
-              onError={(e) => {
-                (e.target as HTMLImageElement).src = '/broken-image.svg';
-                (e.target as HTMLImageElement).classList.add('max-h-32');
-              }}
-            />
+            {imageBlobUrl ? (
+              <img 
+                src={imageBlobUrl} 
+                alt={attachmentName} 
+                className="rounded-md object-contain cursor-pointer hover:opacity-80 transition-opacity"
+                style={{
+                  width: '100%',
+                  height: 'auto',
+                  maxHeight: '180px',
+                  display: 'block',
+                  boxSizing: 'border-box'
+                }}
+                onClick={() => onImageClick?.(imageBlobUrl)} 
+                onError={(e) => {
+                  console.error('[MessageAttachment] ❌ Image load error for:', imageBlobUrl);
+                  (e.target as HTMLImageElement).src = '/broken-image.svg';
+                  (e.target as HTMLImageElement).classList.add('max-h-32');
+                }}
+              />
+            ) : (
+              <div className="w-full h-32 bg-gray-800 rounded-md flex items-center justify-center">
+                <div className="text-center text-gray-400">
+                  <Image className="h-8 w-8 mx-auto mb-2 opacity-50" />
+                  <p className="text-xs">Loading image...</p>
+                </div>
+              </div>
+            )}
             
             {/* File info and download button positioned below image */}
             <div className="p-2 bg-[#1a1a1a] rounded-b-md mt-1">
@@ -234,66 +263,75 @@ export default function MessageAttachment({
               minWidth: '200px'
             }}
           >
-            <video 
-              ref={videoRef}
-              controls 
-              className="rounded-md bg-black border border-gray-600 object-contain" 
-              preload="metadata"
-              playsInline
-              muted={false}
-              style={{
-                width: '100%',
-                height: 'auto',
-                maxHeight: '180px',
-                minHeight: '140px',
-                backgroundColor: '#000000',
-                display: 'block',
-                boxSizing: 'border-box'
-              }}
-              onError={(e) => {
-                console.error('❌ Video playback error:', e);
-                console.error('❌ Video URL:', absoluteUrl);
-              }}
-              onLoadStart={() => {
-                console.log('📹 Video loading started:', absoluteUrl);
-              }}
-              onCanPlay={() => {
-                console.log('✅ Video can play:', absoluteUrl);
-              }}
-              onLoadedMetadata={() => {
-                console.log('📊 Video metadata loaded:', absoluteUrl);
-              }}
-              onLoadedData={() => {
-                console.log('💾 Video data loaded:', absoluteUrl);
-              }}
-            >
-              <source src={absoluteUrl} type="video/mp4" />
-              <source src={absoluteUrl} type="video/webm" />
-              <source src={absoluteUrl} type="video/ogg" />
-              <source src={absoluteUrl} type="video/avi" />
-              Browser Anda tidak mendukung tag video. 
-              <a href={absoluteUrl} target="_blank" rel="noopener noreferrer" className="text-blue-400 underline">
-                Klik untuk mendownload video
-              </a>
-            </video>
+            {videoBlobUrl ? (
+              <video 
+                ref={videoRef}
+                controls 
+                className="rounded-md bg-black border border-gray-600 object-contain" 
+                preload="metadata"
+                playsInline
+                muted={false}
+                style={{
+                  width: '100%',
+                  height: 'auto',
+                  maxHeight: '180px',
+                  minHeight: '140px',
+                  backgroundColor: '#000000',
+                  display: 'block',
+                  boxSizing: 'border-box'
+                }}
+                onError={(e) => {
+                  console.error('❌ Video playback error:', e);
+                  console.error('❌ Video blob URL:', videoBlobUrl);
+                }}
+                onLoadStart={() => {
+                  console.log('📹 Video loading started:', videoBlobUrl);
+                }}
+                onCanPlay={() => {
+                  console.log('✅ Video can play:', videoBlobUrl);
+                }}
+                onLoadedMetadata={() => {
+                  console.log('📊 Video metadata loaded:', videoBlobUrl);
+                }}
+                onLoadedData={() => {
+                  console.log('💾 Video data loaded:', videoBlobUrl);
+                }}
+              >
+                <source src={videoBlobUrl} type="video/mp4" />
+                <source src={videoBlobUrl} type="video/webm" />
+                Browser Anda tidak mendukung tag video. 
+                <a href={videoBlobUrl} target="_blank" rel="noopener noreferrer" className="text-blue-400 underline">
+                  Klik untuk mendownload video
+                </a>
+              </video>
+            ) : (
+              <div className="w-full h-40 bg-gray-800 rounded-md flex items-center justify-center border border-gray-600">
+                <div className="text-center text-gray-400">
+                  <Video className="h-8 w-8 mx-auto mb-2 opacity-50" />
+                  <p className="text-xs">Loading video...</p>
+                </div>
+              </div>
+            )}
             
             {/* Fullscreen Toggle Button */}
-            <Button
-              size="sm"
-              variant="ghost"
-              className="absolute top-2 right-2 bg-black/50 hover:bg-black/70 text-white border-none backdrop-blur-sm"
-              onClick={handleFullscreenToggle}
-              title={isFullscreen ? "Exit Fullscreen" : "Enter Fullscreen"}
-            >
-              {isFullscreen ? (
-                <Minimize className="h-4 w-4" />
-              ) : (
-                <Maximize className="h-4 w-4" />
-              )}
-            </Button>
+            {videoBlobUrl && (
+              <Button
+                size="sm"
+                variant="ghost"
+                className="absolute top-2 right-2 bg-black/50 hover:bg-black/70 text-white border-none backdrop-blur-sm"
+                onClick={handleFullscreenToggle}
+                title={isFullscreen ? "Exit Fullscreen" : "Enter Fullscreen"}
+              >
+                {isFullscreen ? (
+                  <Minimize className="h-4 w-4" />
+                ) : (
+                  <Maximize className="h-4 w-4" />
+                )}
+              </Button>
+            )}
             
             {/* Fullscreen Close Button Overlay */}
-            {isFullscreen && (
+            {isFullscreen && videoBlobUrl && (
               <div 
                 className="fixed inset-0 bg-black/95 flex items-center justify-center"
                 style={{ zIndex: 9999 }}
@@ -325,13 +363,11 @@ export default function MessageAttachment({
                     preload="metadata"
                     playsInline
                     autoPlay
-                    src={absoluteUrl}
+                    src={videoBlobUrl}
                     style={{ zIndex: 9998 }}
                   >
-                    <source src={absoluteUrl} type="video/mp4" />
-                    <source src={absoluteUrl} type="video/webm" />
-                    <source src={absoluteUrl} type="video/ogg" />
-                    <source src={absoluteUrl} type="video/avi" />
+                    <source src={videoBlobUrl} type="video/mp4" />
+                    <source src={videoBlobUrl} type="video/webm" />
                     Browser Anda tidak mendukung tag video.
                   </video>
                 </div>
