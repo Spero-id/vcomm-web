@@ -107,7 +107,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
     
     // Check if file exists
-    if (!require('fs').existsSync(filepath)) {
+    if (!fs.existsSync(filepath)) {
       return res.status(404).send('File not found');
     }
     
