@@ -2,9 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { File, FileText, Image, Music, Video, Download, Play, Pause, Volume2, VolumeX, X, Maximize, Minimize } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import AudioPlayerInline from '@/components/AudioPlayerInline';
-import { getApiBaseUrl, apiFetch } from '@/lib/api-client';
-import { Capacitor } from '@capacitor/core';
-import { CapacitorHttp, HttpResponse } from '@capacitor/core';
+import { getApiBaseUrl } from '@/lib/api-client';
 
 interface MessageAttachmentProps {
   attachmentType: string;
@@ -44,79 +42,22 @@ export default function MessageAttachment({
     
     const fetchMediaBlob = async () => {
       console.log('[MessageAttachment] fetchMediaBlob called, type:', attachmentType);
-      // Only fetch blob for image and video types
+      // Only set URL for image and video types
       if (attachmentType !== 'image' && attachmentType !== 'video') {
-        console.log(`[MessageAttachment] Skipping blob fetch for ${attachmentType}`);
+        console.log(`[MessageAttachment] Skipping for ${attachmentType}`);
         return;
       }
       
-      try {
-        const absoluteUrl = getAbsoluteUrl(attachmentUrl);
-        console.log(`[MessageAttachment] 🔄 Loading ${attachmentType}:`, absoluteUrl);
-        console.log(`[MessageAttachment] Platform:`, Capacitor.getPlatform());
-        
-        // On mobile (Capacitor), use native HTTP which bypasses WebView CORS/auth issues
-        if (Capacitor.isNativePlatform()) {
-          console.log('[MessageAttachment] Using Capacitor HTTP (native)');
-          
-          // Get session token from localStorage
-          const sessionToken = localStorage.getItem('sessionToken');
-          
-          const options: any = {
-            url: absoluteUrl,
-            method: 'GET',
-            headers: sessionToken ? {
-              'X-Session-Token': sessionToken
-            } : undefined
-          };
-          
-          console.log('[MessageAttachment] Native HTTP request:', options);
-          
-          const response: HttpResponse = await CapacitorHttp.get(options);
-          console.log('[MessageAttachment] Native HTTP response status:', response.status);
-          
-          if (response.status === 200 && response.data) {
-            // response.data on native is base64 encoded string
-            const base64Data = typeof response.data === 'string' ? response.data : btoa(response.data);
-            const contentType = response.headers['Content-Type'] || response.headers['content-type'] || 'image/jpeg';
-            const dataUrl = `data:${contentType};base64,${base64Data}`;
-            
-            console.log(`[MessageAttachment] ✅ Native data URL created for ${attachmentType}, length:`, dataUrl.length);
-            
-            if (attachmentType === 'image') {
-              currentImageBlobUrl = dataUrl;
-              setImageBlobUrl(dataUrl);
-            } else if (attachmentType === 'video') {
-              currentVideoBlobUrl = dataUrl;
-              setVideoBlobUrl(dataUrl);
-            }
-          } else {
-            console.error('[MessageAttachment] ❌ Native HTTP failed:', response.status);
-            // Fallback to direct URL
-            if (attachmentType === 'image') {
-              setImageBlobUrl(absoluteUrl);
-            } else if (attachmentType === 'video') {
-              setVideoBlobUrl(absoluteUrl);
-            }
-          }
-        } else {
-          // On web, use direct URL (server will handle session cookie auth)
-          console.log('[MessageAttachment] Using direct URL (web)');
-          if (attachmentType === 'image') {
-            setImageBlobUrl(absoluteUrl);
-          } else if (attachmentType === 'video') {
-            setVideoBlobUrl(absoluteUrl);
-          }
-        }
-      } catch (error) {
-        console.error(`[MessageAttachment] ❌ Error loading ${attachmentType}:`, error);
-        // Fallback to direct URL
-        const absoluteUrl = getAbsoluteUrl(attachmentUrl);
-        if (attachmentType === 'image') {
-          setImageBlobUrl(absoluteUrl);
-        } else if (attachmentType === 'video') {
-          setVideoBlobUrl(absoluteUrl);
-        }
+      // Since /uploads/ endpoint no longer requires auth, we can use direct URLs
+      const absoluteUrl = getAbsoluteUrl(attachmentUrl);
+      console.log(`[MessageAttachment] 🔄 Using direct URL for ${attachmentType}:`, absoluteUrl);
+      
+      if (attachmentType === 'image') {
+        currentImageBlobUrl = absoluteUrl;
+        setImageBlobUrl(absoluteUrl);
+      } else if (attachmentType === 'video') {
+        currentVideoBlobUrl = absoluteUrl;
+        setVideoBlobUrl(absoluteUrl);
       }
     };
     

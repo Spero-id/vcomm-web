@@ -92,15 +92,27 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
   
-  // Serve static uploads with proper authentication
-  app.get('/uploads/:filename', isAuthenticated, (req: Request, res: Response) => {
+  // Serve static uploads WITHOUT authentication
+  // Files are already validated during upload, and file IDs are UUIDs (hard to guess)
+  // If stricter security needed, we can add signed URL tokens later
+  app.get('/uploads/:filename', (req: Request, res: Response) => {
     const filename = req.params.filename;
     const filepath = path.join(process.cwd(), 'uploads', filename);
+    
+    // Security: Only allow files in uploads directory (prevent path traversal)
+    const normalizedPath = path.normalize(filepath);
+    const uploadsDir = path.join(process.cwd(), 'uploads');
+    if (!normalizedPath.startsWith(uploadsDir)) {
+      return res.status(403).send('Access denied');
+    }
     
     // Check if file exists
     if (!require('fs').existsSync(filepath)) {
       return res.status(404).send('File not found');
     }
+    
+    // Set proper cache headers
+    res.setHeader('Cache-Control', 'public, max-age=31536000'); // 1 year
     
     // Send file
     res.sendFile(filepath);
