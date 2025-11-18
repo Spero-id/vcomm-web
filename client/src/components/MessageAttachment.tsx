@@ -58,6 +58,16 @@ export default function MessageAttachment({
         
         if (!response.ok) {
           console.error(`[MessageAttachment] ❌ Failed to fetch ${attachmentType}:`, response.status, response.statusText);
+          
+          // Log response body for debugging
+          const responseText = await response.text();
+          console.error(`[MessageAttachment] Response body:`, responseText.substring(0, 200));
+          
+          // If 401, session might be expired - try direct URL as last resort
+          if (response.status === 401) {
+            console.warn(`[MessageAttachment] ⚠️ Authentication failed - session may be expired. Using direct URL.`);
+          }
+          
           // Try direct URL as fallback
           if (attachmentType === 'image') {
             setImageBlobUrl(absoluteUrl);
