@@ -55,8 +55,9 @@ export default function Register() {
     queryFn: async () => {
       console.log('[Register] Fetching branches...');
       
-      // Simple HTTP fetch without credentials with timeout
-      const url = 'http://31.97.50.227:5000/api/public/branches';
+      // Use API client to get proper base URL
+      const baseUrl = import.meta.env.VITE_API_URL || window.location.origin;
+      const url = `${baseUrl}/api/public/branches`;
       console.log('[Register] URL:', url);
       
       const controller = new AbortController();
@@ -105,7 +106,8 @@ export default function Register() {
     queryFn: async () => {
       if (!selectedBranch) return [];
       
-      const url = `http://31.97.50.227:5000/api/public/ranks?branch=${selectedBranch}`;
+      const baseUrl = import.meta.env.VITE_API_URL || window.location.origin;
+      const url = `${baseUrl}/api/public/ranks?branch=${selectedBranch}`;
       console.log('[Register] Fetching ranks from:', url);
       
       const controller = new AbortController();

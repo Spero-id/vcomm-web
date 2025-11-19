@@ -8,6 +8,12 @@
         <domain includeSubdomains="true">192.168.0.0/16</domain>
         <domain includeSubdomains="true">172.16.0.0/12</domain>
         <domain includeSubdomains="true">31.97.50.227</domain>
+        <domain includeSubdomains="true">192.168.200.105</domain>
+        <domain includeSubdomains="true">192.168.201.105</domain>
+        <domain includeSubdomains="true">192.168.202.105</domain>
+        <domain includeSubdomains="true">192.168.203.105</domain>
+        <domain includeSubdomains="true">192.168.204.105</domain>
+        <domain includeSubdomains="true">10.171.51.102</domain>
     </domain-config>
     
     <!-- Default secure configuration -->

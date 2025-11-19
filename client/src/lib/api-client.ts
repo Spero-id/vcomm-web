@@ -10,16 +10,14 @@ const isCapacitor = () => {
 
 /**
  * Get base API URL based on platform
- * - For Capacitor: Uses server IP from localStorage
+ * - For Capacitor: Uses VITE_API_URL from environment variable
  * - For Web: Uses current window location
  */
 export const getApiBaseUrl = (): string => {
   if (isCapacitor()) {
-    // For Capacitor Android app - connect to server IP
-    const serverHost = localStorage.getItem('vcomm_server_host') || '192.168.1.100';
-    const serverPort = localStorage.getItem('vcomm_server_port') || '5000';
-    // Use HTTP (not HTTPS) for local network connections
-    return `http://${serverHost}:${serverPort}`;
+    // For Capacitor Android app - use environment variable for server URL
+    // Build-time configuration via .env file (e.g., VITE_API_URL=http://31.97.50.227:5000)
+    return import.meta.env.VITE_API_URL || 'http://31.97.50.227:5000';
   } else {
     // For web browser - use relative path or current origin
     return window.location.origin;
