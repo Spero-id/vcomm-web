@@ -178,45 +178,116 @@ public class WebSocketService extends Service {
 
     private void handleNewMessage(JSONObject messageData) {
         try {
-            String senderName = messageData.optString("senderName", "Unknown");
-            String messageText = messageData.optString("text", "");
-            String messageType = messageData.optString("messageType", "text");
+            Log.d(TAG, "Raw message data: " + messageData.toString());
             
-            Log.d(TAG, "New message from: " + senderName);
+            // Parse the payload object which contains the actual message
+            JSONObject payload = messageData.optJSONObject("payload");
+            if (payload == null) {
+                Log.e(TAG, "No payload in message data");
+                return;
+            }
             
-            // Create intent to open app
+            // Extract sender info (added by server)
+            String senderName = payload.optString("senderName", "Unknown");
+            String senderFullName = payload.optString("senderFullName", senderName);
+            String senderRank = payload.optString("senderRank", "");
+            
+            // Extract message content
+            String messageContent = payload.optString("content", "");
+            
+            // Check for attachments
+            boolean hasAttachment = payload.optBoolean("hasAttachment", false);
+            String attachmentType = payload.optString("attachmentType", "");
+            
+            // Extract conversation info
+            String conversationName = payload.optString("conversationName", "");
+            boolean isGroupChat = payload.optBoolean("isGroupChat", false);
+            int conversationId = payload.optInt("conversationId", 0);
+            
+            Log.d(TAG, "New message from: " + senderName + " (" + senderFullName + ")");
+            Log.d(TAG, "Content: " + messageContent);
+            Log.d(TAG, "Is group: " + isGroupChat + ", Conversation: " + conversationName);
+            
+            // Create intent to open app and navigate to conversation
             Intent intent = new Intent(this, MainActivity.class);
             intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+            intent.putExtra("conversationId", conversationId);
             
             PendingIntent pendingIntent = PendingIntent.getActivity(
-                this, 0, intent, 
+                this, conversationId, intent, 
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
             );
             
-            // Determine message content for notification
-            String notificationText = messageText;
-            if ("voice".equals(messageType)) {
-                notificationText = "Voice message";
-            } else if ("image".equals(messageType)) {
-                notificationText = "Image";
+            // Determine notification title and text
+            String notificationTitle;
+            String notificationText;
+            
+            if (isGroupChat && conversationName != null && !conversationName.isEmpty()) {
+                // Group chat: show "SenderName in GroupName"
+                notificationTitle = conversationName;
+                String displayName = senderRank != null && !senderRank.isEmpty() 
+                    ? senderRank + " " + senderFullName 
+                    : senderFullName;
+                notificationText = displayName + ": " + getMessagePreview(messageContent, hasAttachment, attachmentType);
+            } else {
+                // Direct chat: show sender name
+                notificationTitle = senderRank != null && !senderRank.isEmpty() 
+                    ? senderRank + " " + senderFullName 
+                    : senderFullName;
+                notificationText = getMessagePreview(messageContent, hasAttachment, attachmentType);
             }
             
-            // Create notification
-            NotificationCompat.Builder builder = new NotificationCompat.Builder(this, CHANNEL_ID)
+            // Create notification with message channel (not the service channel)
+            NotificationCompat.Builder builder = new NotificationCompat.Builder(this, "VCommMessagesChannel")
                     .setSmallIcon(android.R.drawable.ic_dialog_email)
-                    .setContentTitle(senderName)
+                    .setContentTitle(notificationTitle)
                     .setContentText(notificationText)
-                    .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+                    .setStyle(new NotificationCompat.BigTextStyle().bigText(notificationText))
+                    .setPriority(NotificationCompat.PRIORITY_HIGH)
+                    .setCategory(NotificationCompat.CATEGORY_MESSAGE)
                     .setContentIntent(pendingIntent)
-                    .setAutoCancel(true);
+                    .setAutoCancel(true)
+                    .setGroup("VCOMM_MESSAGES_" + conversationId) // Group by conversation
+                    .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_CHILDREN);
             
             NotificationManager notificationManager = getSystemService(NotificationManager.class);
             if (notificationManager != null) {
-                notificationManager.notify((int) System.currentTimeMillis(), builder.build());
+                // Use conversation ID as notification ID for grouping
+                notificationManager.notify(conversationId, builder.build());
+                Log.d(TAG, "Notification displayed for conversation " + conversationId);
             }
         } catch (Exception e) {
             Log.e(TAG, "Error handling new message", e);
         }
+    }
+    
+    private String getMessagePreview(String content, boolean hasAttachment, String attachmentType) {
+        if (hasAttachment) {
+            String prefix = "";
+            switch (attachmentType) {
+                case "image":
+                    prefix = "📷 Photo";
+                    break;
+                case "video":
+                    prefix = "🎥 Video";
+                    break;
+                case "audio":
+                    prefix = "🎵 Voice message";
+                    break;
+                case "document":
+                    prefix = "📄 Document";
+                    break;
+                default:
+                    prefix = "📎 File";
+            }
+            
+            if (content != null && !content.trim().isEmpty()) {
+                return prefix + ": " + content;
+            }
+            return prefix;
+        }
+        
+        return content != null && !content.isEmpty() ? content : "New message";
     }
 
     @Override
@@ -235,25 +306,43 @@ public class WebSocketService extends Service {
 
     private void createNotificationChannels() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            // Channel for background service
+            // Channel for background service (low priority - persistent)
             NotificationChannel serviceChannel = new NotificationChannel(
                     CHANNEL_ID,
-                    "VComm WebSocket Service",
+                    "VComm Background Service",
                     NotificationManager.IMPORTANCE_LOW
             );
+            serviceChannel.setDescription("Keeps VComm running to receive messages and calls");
+            serviceChannel.setShowBadge(false);
             
-            // Channel for incoming calls (high priority for full screen intent)
+            // Channel for incoming calls (max priority for full screen intent)
             NotificationChannel callChannel = new NotificationChannel(
                     CALL_CHANNEL_ID,
-                    "VComm Incoming Calls",
+                    "Incoming Calls",
                     NotificationManager.IMPORTANCE_HIGH
             );
             callChannel.setDescription("Notifications for incoming voice and video calls");
+            callChannel.enableVibration(true);
+            callChannel.setVibrationPattern(new long[]{0, 1000, 500, 1000});
+            callChannel.setShowBadge(true);
+            
+            // Channel for messages (high priority - shows on lock screen)
+            NotificationChannel messageChannel = new NotificationChannel(
+                    "VCommMessagesChannel",
+                    "Messages",
+                    NotificationManager.IMPORTANCE_HIGH
+            );
+            messageChannel.setDescription("Notifications for new messages");
+            messageChannel.enableVibration(true);
+            messageChannel.setShowBadge(true);
+            messageChannel.enableLights(true);
             
             NotificationManager manager = getSystemService(NotificationManager.class);
             if (manager != null) {
                 manager.createNotificationChannel(serviceChannel);
                 manager.createNotificationChannel(callChannel);
+                manager.createNotificationChannel(messageChannel);
+                Log.d(TAG, "Notification channels created successfully");
             }
         }
     }

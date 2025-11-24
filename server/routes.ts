@@ -758,19 +758,34 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const message = await storage.createMessage(parseResult.data);
       console.log(`[API] Message created: ${message.id} in conversation ${message.conversationId}`);
       
+      // Get sender info for notification
+      const sender = await storage.getUser(userId);
+      const conversation = await storage.getConversation(message.conversationId);
+      
       // Broadcast to WebSocket clients
       console.log(`[BROADCAST] Sending notification for message ${message.id} to conversation ${message.conversationId}`);
       console.log(`[BROADCAST] Current WebSocket clients count: ${clients.size}`);
-      console.log(`[BROADCAST] Message sender: ${userId}`);
+      console.log(`[BROADCAST] Message sender: ${userId} (${sender?.callsign})`);
       console.log(`[BROADCAST] Message content: ${message.content}`);
       
       // Log all connected clients
       const connectedClientIds = Array.from(clients.keys());
       console.log(`[BROADCAST] Connected client IDs: [${connectedClientIds.join(', ')}]`);
       
+      // Enhanced payload with sender and conversation info for notifications
       const wsMessage: WebSocketMessage = {
         type: 'new_message',
-        payload: message
+        payload: {
+          ...message,
+          // Add sender info for notifications
+          senderName: sender?.callsign || 'Unknown',
+          senderFullName: sender?.fullName || sender?.callsign || 'Unknown',
+          senderRank: sender?.rank,
+          senderProfileImage: sender?.profileImageUrl,
+          // Add conversation info
+          conversationName: conversation?.name,
+          isGroupChat: conversation?.isGroup || false,
+        }
       };
       
       console.log(`[BROADCAST] WebSocket message payload:`, JSON.stringify(wsMessage, null, 2));
