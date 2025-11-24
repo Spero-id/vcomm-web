@@ -1150,24 +1150,35 @@ export function CallProvider({ children }: { children: ReactNode }) {
       
       window.addEventListener('send-websocket-message', handleSendWebSocketMessage as EventListener);
 
-      // NOTE: Native background service DISABLED temporarily
-      // The web client's WebSocket already handles incoming calls when app is in background
-      // Native service should only be used when app is KILLED (not background)
-      // TODO: Implement proper lifecycle detection to start native service only when app is killed
-      /*
+      // START BACKGROUND SERVICE FOR ANDROID APK
+      // This enables receiving messages and calls when app is in background or killed
       if (isCapacitor()) {
         try {
-          const serverHost = localStorage.getItem('vcomm_server_host') || '192.168.1.100';
-          const serverPort = localStorage.getItem('vcomm_server_port') || '5000';
-          const wsUrlForService = `wss://${serverHost}:${serverPort}/ws`;
-          BackgroundService.start({ wsUrl: wsUrlForService, userId: user?.id, sessionToken: localStorage.getItem('vcomm_session_token') ?? undefined })
-            .then(() => console.log('[CallContext] ✅ BackgroundService started'))
-            .catch(err => console.error('[CallContext] ❌ BackgroundService start error:', err));
+          const apiUrl = import.meta.env.VITE_API_URL || 'http://31.97.50.227:5000';
+          // Extract host from API URL
+          const urlObj = new URL(apiUrl);
+          const wsProtocol = urlObj.protocol === 'https:' ? 'wss:' : 'ws:';
+          const wsUrl = `${wsProtocol}//${urlObj.host}/ws`;
+          
+          console.log('[CallContext] 🚀 Starting BackgroundService with WebSocket:', wsUrl);
+          
+          BackgroundService.start({ 
+            wsUrl: wsUrl, 
+            userId: user?.id, 
+            sessionToken: localStorage.getItem('vcomm_session_token') ?? undefined 
+          })
+            .then(() => {
+              console.log('[CallContext] ✅ BackgroundService started successfully');
+              console.log('[CallContext] 📱 Android will now receive notifications in background');
+            })
+            .catch(err => {
+              console.error('[CallContext] ❌ BackgroundService start error:', err);
+              console.error('[CallContext] ⚠️ Notifications may not work in background');
+            });
         } catch (err) {
-          console.error('[CallContext] Error while starting BackgroundService:', err);
+          console.error('[CallContext] ❌ Error while starting BackgroundService:', err);
         }
       }
-      */
       
       // Authenticate user with WebSocket
       if (user?.id) {
@@ -2764,8 +2775,8 @@ export function CallProvider({ children }: { children: ReactNode }) {
       }
     }
     
-    // CRITICAL: Do NOT clear incoming call if it's still ringing
-    // Only clear incoming call if the ended call matches AND it was accepted (not ringing)
+    // CRITICAL: Handle incoming call based on call_ended
+    // Case 1: If incoming call matches and was accepted, then ended
     if (incomingCall && incomingCall.callId === callId && incomingCall.status !== 'ringing') {
       console.log('[CallContext] ✅ Clearing incoming call because it was accepted and then ended');
       setIncomingCall(null);
@@ -2775,15 +2786,35 @@ export function CallProvider({ children }: { children: ReactNode }) {
       setLocation('/chat');
       
     } else if (incomingCall && incomingCall.callId === callId && incomingCall.status === 'ringing') {
-      console.log('[CallContext] 🚫 Clearing ringing incoming call - caller ended before answer');
+      // Case 2: Incoming call was ringing but caller cancelled/ended before receiver answered
+      console.log('[CallContext] 🚫 CRITICAL: Clearing ringing incoming call - caller ended/cancelled before answer');
+      console.log('[CallContext] 📞 Incoming call details:', {
+        callId: incomingCall.callId,
+        status: incomingCall.status,
+        fromUser: incomingCall.fromUserName
+      });
+      
+      // Stop ringtone immediately
+      stopAllRingtones();
+      
+      // Clear incoming call modal
       setIncomingCall(null);
       
-      // 🚀 FIX: Also navigate back when incoming call canceled
-      console.log('[CallContext] 🔄 NAVIGATION: Auto-navigating back to chat interface from canceled incoming call');
-      setLocation('/chat');
+      console.log('[CallContext] ✅ Incoming call modal closed due to caller cancellation');
       
-    } else {
-      console.log('[CallContext] ⚠️ Call ended event does not match incoming call, or no incoming call exists');
+    } else if (incomingCall && incomingCall.callId === callId) {
+      // Case 3: Call ID matches but status check failed - force clear anyway
+      console.log('[CallContext] ⚠️ WARNING: Incoming call ID matches but status unexpected:', incomingCall.status);
+      console.log('[CallContext] 🔧 Force clearing incoming call to be safe');
+      
+      stopAllRingtones();
+      setIncomingCall(null);
+      
+    } else if (incomingCall) {
+      // Case 4: There's an incoming call but ID doesn't match
+      console.log('[CallContext] ℹ️ Call ended but ID mismatch - keeping incoming call open');
+      console.log('[CallContext] Ended callId:', callId);
+      console.log('[CallContext] Incoming callId:', incomingCall.callId);
     }
   };
 
