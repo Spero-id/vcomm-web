@@ -19,7 +19,6 @@ import GroupVideoCallSimple from "@/components/GroupVideoCallSimple";
 import AudioTest from "@/components/AudioTest";
 import { CallProvider } from "@/context/CallContext";
 import { useServiceWorker } from "@/hooks/useServiceWorker";
-import { usePWA } from "@/hooks/usePWA";
 import { ServerSetup } from "@/components/ServerSetup";
 
 // Admin Guard Component

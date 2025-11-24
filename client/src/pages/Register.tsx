@@ -11,7 +11,7 @@ import iconPath from "@assets/Icon Chat NXXZ.png";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useQuery } from "@tanstack/react-query";
-import { apiFetch } from "@/lib/api-client";
+import { apiFetch, getApiBaseUrl } from "@/lib/api-client";
 
 // Registration validation schema
 const registerSchema = z.object({
@@ -55,8 +55,8 @@ export default function Register() {
     queryFn: async () => {
       console.log('[Register] Fetching branches...');
       
-      // Use API client to get proper base URL
-      const baseUrl = import.meta.env.VITE_API_URL || window.location.origin;
+      // Use API client to get proper base URL (handles both web and Capacitor)
+      const baseUrl = getApiBaseUrl();
       const url = `${baseUrl}/api/public/branches`;
       console.log('[Register] URL:', url);
       
@@ -106,7 +106,7 @@ export default function Register() {
     queryFn: async () => {
       if (!selectedBranch) return [];
       
-      const baseUrl = import.meta.env.VITE_API_URL || window.location.origin;
+      const baseUrl = getApiBaseUrl();
       const url = `${baseUrl}/api/public/ranks?branch=${selectedBranch}`;
       console.log('[Register] Fetching ranks from:', url);
       

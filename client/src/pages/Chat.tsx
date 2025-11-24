@@ -27,61 +27,11 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { compressImage, shouldCompressImage, shouldCompressVideo, getCompressionMessage } from '@/utils/imageCompression';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useQuery } from '@tanstack/react-query';
-import { usePWA } from '../hooks/usePWA';
-import { Download, Smartphone } from 'lucide-react';
 import { useMenuConfig } from '../hooks/useMenuConfig';
 
 // Helper to check if running in Capacitor
 const isCapacitor = () => {
   return !!(window as any).Capacitor;
-};
-
-// PWA Install Button Component
-const PWAInstallButton = () => {
-  const { isInstallable, showManualPrompt, isStandalone, installPWA } = usePWA();
-
-  // Don't show anything if already installed as PWA
-  if (isStandalone) {
-    return (
-      <div className="flex items-center justify-center space-x-2 text-green-400 py-2">
-        <Smartphone className="w-4 h-4" />
-        <span className="text-sm">Aplikasi sudah terinstall</span>
-      </div>
-    );
-  }
-
-  // Handle button click with better error handling
-  const handleInstallClick = async () => {
-    try {
-      console.log('==== NXZZ-VComm: PWA INSTALL BUTTON CLICKED ====');
-      console.log('NXZZ-VComm: isInstallable:', isInstallable);
-      console.log('NXZZ-VComm: showManualPrompt:', showManualPrompt);
-      console.log('NXZZ-VComm: isStandalone:', isStandalone);
-      console.log('NXZZ-VComm: Browser:', navigator.userAgent);
-      
-      // Test basic JavaScript functionality
-      console.log('NXZZ-VComm: JavaScript is working, about to call installPWA()');
-      
-      await installPWA();
-      
-      console.log('NXZZ-VComm: installPWA() completed successfully');
-    } catch (error) {
-      console.error('NXZZ-VComm: Install button error:', error);
-      console.error('NXZZ-VComm: Error stack:', error.stack);
-      alert('Terjadi kesalahan saat install aplikasi. Coba lagi nanti.');
-    }
-  };
-
-  // Always show install button
-  return (
-    <Button 
-      onClick={handleInstallClick}
-      className="w-full bg-[#2d3328] text-[#8d9c6b] hover:bg-[#3d4338] border border-[#8d9c6b]"
-    >
-      <Download className="w-4 h-4 mr-2" />
-      Install PWA
-    </Button>
-  );
 };
 
 export default function Chat() {
@@ -1786,9 +1736,6 @@ export default function Chat() {
                     >
                       Ubah Kata Sandi
                     </Button>
-                    
-                    {/* PWA Install Button */}
-                    <PWAInstallButton />
                   </div>
                 </div>
                 
