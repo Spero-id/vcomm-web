@@ -2776,45 +2776,58 @@ export function CallProvider({ children }: { children: ReactNode }) {
     }
     
     // CRITICAL: Handle incoming call based on call_ended
+    // 🎯 USE REF instead of state to get current value (avoid stale closure)
+    const currentIncomingCall = incomingCallRef.current;
+    
+    console.log('[CallContext] 🔍 DEBUG: Checking incoming call state');
+    console.log('[CallContext] 🔍 currentIncomingCall:', currentIncomingCall);
+    console.log('[CallContext] 🔍 currentIncomingCall.callId:', currentIncomingCall?.callId);
+    console.log('[CallContext] 🔍 call_ended callId:', callId);
+    console.log('[CallContext] 🔍 currentIncomingCall.status:', currentIncomingCall?.status);
+    
     // Case 1: If incoming call matches and was accepted, then ended
-    if (incomingCall && incomingCall.callId === callId && incomingCall.status !== 'ringing') {
-      console.log('[CallContext] ✅ Clearing incoming call because it was accepted and then ended');
+    if (currentIncomingCall && currentIncomingCall.callId === callId && currentIncomingCall.status !== 'ringing') {
+      console.log('[CallContext] ✅ Case 1: Clearing incoming call because it was accepted and then ended');
       setIncomingCall(null);
       
       // 🚀 FIX: Auto-navigate back to chat when incoming call ended
       console.log('[CallContext] 🔄 NAVIGATION: Auto-navigating back to chat interface from incoming call');
       setLocation('/chat');
       
-    } else if (incomingCall && incomingCall.callId === callId && incomingCall.status === 'ringing') {
+    } else if (currentIncomingCall && currentIncomingCall.callId === callId && currentIncomingCall.status === 'ringing') {
       // Case 2: Incoming call was ringing but caller cancelled/ended before receiver answered
-      console.log('[CallContext] 🚫 CRITICAL: Clearing ringing incoming call - caller ended/cancelled before answer');
+      console.log('[CallContext] 🚫 Case 2 MATCHED: Clearing ringing incoming call - caller ended/cancelled before answer');
       console.log('[CallContext] 📞 Incoming call details:', {
-        callId: incomingCall.callId,
-        status: incomingCall.status,
-        fromUser: incomingCall.fromUserName
+        callId: currentIncomingCall.callId,
+        status: currentIncomingCall.status,
+        peerName: currentIncomingCall.peerName
       });
       
       // Stop ringtone immediately
+      console.log('[CallContext] 🔇 Stopping all ringtones...');
       stopAllRingtones();
       
       // Clear incoming call modal
+      console.log('[CallContext] 🗑️ Clearing incoming call state...');
       setIncomingCall(null);
       
-      console.log('[CallContext] ✅ Incoming call modal closed due to caller cancellation');
+      console.log('[CallContext] ✅ Incoming call modal SHOULD BE CLOSED due to caller cancellation');
       
-    } else if (incomingCall && incomingCall.callId === callId) {
+    } else if (currentIncomingCall && currentIncomingCall.callId === callId) {
       // Case 3: Call ID matches but status check failed - force clear anyway
-      console.log('[CallContext] ⚠️ WARNING: Incoming call ID matches but status unexpected:', incomingCall.status);
+      console.log('[CallContext] ⚠️ Case 3: WARNING - Incoming call ID matches but status unexpected:', currentIncomingCall.status);
       console.log('[CallContext] 🔧 Force clearing incoming call to be safe');
       
       stopAllRingtones();
       setIncomingCall(null);
       
-    } else if (incomingCall) {
+    } else if (currentIncomingCall) {
       // Case 4: There's an incoming call but ID doesn't match
-      console.log('[CallContext] ℹ️ Call ended but ID mismatch - keeping incoming call open');
+      console.log('[CallContext] ℹ️ Case 4: Call ended but ID mismatch - keeping incoming call open');
       console.log('[CallContext] Ended callId:', callId);
-      console.log('[CallContext] Incoming callId:', incomingCall.callId);
+      console.log('[CallContext] Incoming callId:', currentIncomingCall.callId);
+    } else {
+      console.log('[CallContext] ℹ️ No incoming call to handle');
     }
   };
 

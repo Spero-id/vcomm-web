@@ -6,9 +6,9 @@ import com.getcapacitor.BridgeActivity;
 public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
-        
-        // Register custom plugin
+        // Register custom plugin BEFORE calling super.onCreate
         registerPlugin(BackgroundServicePlugin.class);
+        
+        super.onCreate(savedInstanceState);
     }
 }
