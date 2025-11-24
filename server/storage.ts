@@ -281,23 +281,6 @@ export class DatabaseStorage implements IStorage {
     }
   }
   
-  async deleteConversation(id: number): Promise<void> {
-    // First delete all messages in this conversation
-    await db
-      .delete(messages)
-      .where(eq(messages.conversationId, id));
-    
-    // Then delete all members
-    await db
-      .delete(conversationMembers)
-      .where(eq(conversationMembers.conversationId, id));
-    
-    // Finally delete the conversation itself
-    await db
-      .delete(conversations)
-      .where(eq(conversations.id, id));
-  }
-  
   // Conversation members operations
   async addMemberToConversation(data: InsertConversationMember): Promise<ConversationMember> {
     // Check if member already exists
@@ -479,12 +462,6 @@ export class DatabaseStorage implements IStorage {
       console.error(`Error getting messages for user ${userId} in conversation ${conversationId}:`, error);
       return [];
     }
-  }
-  
-  async clearConversationMessages(conversationId: number): Promise<void> {
-    await db
-      .delete(messages)
-      .where(eq(messages.conversationId, conversationId));
   }
   
   // Message operations for delete, reply, and forward
@@ -1165,17 +1142,6 @@ export class DatabaseStorage implements IStorage {
       console.error("Error filtering messages for user:", error);
       return messages; // Return original messages if filtering fails
     }
-  }
-
-  // Update user status
-  async updateUserStatus(userId: number, status: string): Promise<void> {
-    await db
-      .update(users)
-      .set({ 
-        status,
-        updatedAt: new Date()
-      })
-      .where(eq(users.id, userId));
   }
 
   // Change user password
